@@ -46,15 +46,15 @@ Registered process nodes: [com.acme.demo.node.WordCounterNodeModel]
 Registered trigger nodes: []
 ```
 
-Your node's full class name should be in the list. You can also ask the worker over HTTP:
+Your node's full class name should be in the list. The worker then registers its nodes with the platform, and the API server's node explorer lists them. Ask it for yours:
 
 ```bash
-curl http://localhost:8090/api/v1/node-repo
+curl "http://localhost:8080/api/v1/node-explorer/search?query=Word%20Counter"
 ```
 
-Your **Word Counter** should be in the response.
+Your **Word Counter** should be in the response, under its category. Registration goes through Kafka and the message bridge, so give it a few seconds after the worker has started.
 
-If it isn't, the build passed but the worker didn't find your node. Work through the [checklist in Troubleshooting](./troubleshooting.md#my-node-doesnt-show-up-in-the-workbench). Most often, one of these is wrong: the module isn't listed in `worker/build.gradle.kts`, the `.imports` file names the wrong class or `@ComponentScan` doesn't cover your package. (A missing `@ContinuumNode` is rarely the cause, because the build catches it.)
+If the class isn't in the `Registered process nodes` line, the build passed but the worker didn't find your node. Work through the [checklist in Troubleshooting](./troubleshooting.md#my-node-doesnt-show-up-in-the-workbench). Most often, one of these is wrong: the module isn't listed in `worker/build.gradle.kts`, the `.imports` file names the wrong class or `@ComponentScan` doesn't cover your package. (A missing `@ContinuumNode` is rarely the cause, because the build catches it.) If the worker lists it but the search returns `[]`, the worker found the node but its registration didn't reach the API server; see step 2 of the same checklist.
 
 ## 4. Run it in the Workbench
 

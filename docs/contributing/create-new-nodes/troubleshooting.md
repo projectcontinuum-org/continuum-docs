@@ -11,7 +11,11 @@ title: Troubleshooting
 The build passes but your node isn't in the palette. Work down this list in order.
 
 1. **Did the worker find the node?** Look at the `bootRun` output for the line `Registered process nodes: [...]` (or `Registered trigger nodes: [...]` for a source node). If your class is listed, the worker is fine and the problem is on the Workbench or platform side: refresh the page and check that the local stack is healthy (`docker compose ps` in `docker/`). If the list is empty or your class is missing, continue with the checks below.
-2. **Is the worker registered with the API server?** Open [http://localhost:8090/actuator/health](http://localhost:8090/actuator/health), then run `curl http://localhost:8090/api/v1/node-repo`. The worker must be able to reach the API server (`CONTINUUM_API_SERVER_BASE_URL`, default `http://localhost:8080`).
+2. **Did the registration reach the API server?** Ask the API server's node explorer for your node, by its title or class name:
+   ```bash
+   curl "http://localhost:8080/api/v1/node-explorer/search?query=<your node title>"
+   ```
+   An empty list (`[]`) means the API server doesn't know the node. The worker publishes its nodes to Kafka at start-up (look for `Published feature registration for node: ...` in the `bootRun` output), and the message bridge writes them to the registry the API server reads. Check that the worker reaches Kafka and that the `continuum-message-bridge` container is running (`docker compose ps` in `docker/`). Registration takes a few seconds after the worker has started, so search again before you dig deeper.
 3. **Is the module on the worker?** `worker/build.gradle.kts` needs `implementation(project(":features:<repo>"))`:
    ```bash
    grep "implementation(project" worker/build.gradle.kts
