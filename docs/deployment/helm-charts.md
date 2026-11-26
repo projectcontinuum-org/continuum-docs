@@ -45,3 +45,20 @@ helm install continuum-platform continuum/continuum-platform \
 ```
 
 Want to try it in under 5 minutes with Minikube, configure external databases/S3, set up SSO, or troubleshoot an install? The [`continuum-charts` README](https://github.com/projectcontinuum-org/continuum-charts) has a full walkthrough — Minikube quick-launch, dev-vs-prod Temporal backend options, customization recipes, and a troubleshooting section.
+
+## Upgrade
+
+```bash
+helm repo update
+helm upgrade continuum-infra continuum/continuum-infra -n continuum --wait --timeout 15m
+helm upgrade continuum-platform continuum/continuum-platform -n continuum --wait --timeout 10m
+```
+
+Feature workers are versioned with the platform they were built against (`continuumPlatformVersion`). Upgrade them **before, or together with,** `continuum-platform`. Read the upgrade notes of every platform release you skip.
+
+:::warning Upgrading to platform 0.0.23
+- **Rebuild and upgrade every feature worker to 0.0.23 first.** A worker built against platform 0.0.22 or older fails every node against a 0.0.23 orchestration service.
+- **There is no mixed-version mode.** Every node exports default flow variables from 0.0.23 on (`restNode_3.executionStatus`, `.durationMs`, ...), so every workflow carries the `$variable` key. A worker older than 0.0.23 tries to download that key from S3 and fails every node that has an upstream node.
+
+Details: [platform 0.0.23 upgrade notes](https://github.com/projectcontinuum-org/continuum-platform-core/blob/main/release_notes/RELEASE_NOTES_v0.0.23.md#upgrade-notes).
+:::

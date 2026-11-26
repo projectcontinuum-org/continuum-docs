@@ -102,7 +102,7 @@ A node's output `PortData` carries a remote reference to its Parquet file in Min
 | A node activity throws, times out, or exhausts its retries | Converts the `ActivityFailure` into a `$error` output for that node only. Independent branches keep running; descendants of the failed node simply never become ready. |
 | One or more nodes failed by the end | Publishes `FAILED` and ends the workflow with a non-retryable `ApplicationFailure` (`WorkflowExecutionFailed`) carrying `nodeErrors` and the successful `nodeToOutputsMap`. |
 | User cancels | The API server first sends the `notifyCancelling` signal, which pins the status to `CANCELLED`, then issues Temporal `cancel()`. Nodes that are still `BUSY` are marked `CANCELLED` and a final event is published. |
-| User terminates | The API server sends the `notifyTerminating` signal, which pins the status to `TERMINATED` and updates the search attribute, then issues Temporal `terminate()`. Workflow code can't run after a terminate, so the signal is the orchestrator's last chance to report. |
+| User terminates | The API server sends the `notifyTerminating` signal, which pins the status to `TERMINATED` and updates the search attribute, then issues Temporal `terminate()` 5 seconds later. Workflow code can't run after a terminate, so the signal is the orchestrator's last chance to report. Since 0.0.23, once `terminate()` has returned the API server also writes `TERMINATED` to the run record itself, so a run that was stuck and never handled the signal no longer stays `RUNNING`. |
 
 Default activity options per node stub:
 
@@ -111,6 +111,14 @@ Default activity options per node stub:
 - Retry: exponential backoff (coefficient 2.0, max interval 100 s), up to **500 attempts**
 
 A node can override any of these retry fields through `NodeData.retryOptions` (`initialIntervalSeconds`, `backoffCoefficient`, `maximumIntervalSeconds`, `maximumAttempts`, `doNotRetry`). Fields it doesn't set fall back to the defaults.
+
+:::info[Failed runs are `FAILED`]
+When any node (or [loop](../feature-nodes/loop.md)) fails, the run's final status is `FAILED`, in the run record and in the MQTT events as well as in Temporal. A run in which no node failed is `FINISHED`. Runs recorded before 0.0.23 that had a failed node keep `FINISHED`.
+:::
+
+## Loops
+
+A graph can contain **loops**: boxes that repeat their member nodes while a CEL condition over flow variables holds. A loop has no worker and no activity; the orchestrator runs it inside the same workflow, between the "find ready nodes" and "record" steps above: it resets the members between iterations, evaluates the condition, and releases the edges that leave the loop only when it has finished. Progress counts only real nodes. See [Loops: how they run](./loops.md) for the design and [Loop](../feature-nodes/loop.md) for the user guide.
 
 ## Live status
 
@@ -131,6 +139,7 @@ The `temporal-search-attributes-init` service in the local compose stack creates
 
 - I/O, `Date.now()`, random values or static loggers in workflow code. Use `Workflow.getLogger()`, and put side effects in activities (as `InitializeActivity` does for the REST call).
 - Publishing duplicate events during replay. The status reporter checks `WorkflowUnsafe.isReplaying()` and only publishes during live execution.
+- Anything that can change between a run and its replay. A loop's condition check runs inside `Workflow.sideEffect`, so its outcome is recorded once in the history and a replay never evaluates it again. See [Loops: how they run](./loops.md#evaluating-conditions-deterministically).
 
 ## Configuration
 
@@ -140,4 +149,4 @@ The `temporal-search-attributes-init` service in the local compose stack creates
 | `TEMPORAL_NAMESPACE` | `default` | Temporal namespace |
 | `CONTINUUM_API_SERVER_BASE_URL` (`continuum.core.orchestration.api-server-base-url`) | `http://localhost:8081` | API server used to resolve node task queues |
 | `CONTINUUM_KAFKA_MAIN_BROKER_LIST` | `localhost:39092,…` | Kafka brokers for status events |
-| `CONTINUUM_KAFKA_MAIN_SCHEMA_REGISTRY` | `http://localhost:38080` | Schema Registry |
+| `CONTINUUM_KAFKA_MAIN_SCHEMA_REGISTRY` | `http://localhost:38080` | Schema Registry. From 0.0.23 also needed to publish the built-in Loop's registration (Avro) at start-up |

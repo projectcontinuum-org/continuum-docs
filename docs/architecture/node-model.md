@@ -79,6 +79,12 @@ flowchart LR
 
 `nodeManifest` is kept as an opaque JSON string (not typed Avro fields) so the schema stays forward-compatible as `NodeData` evolves. Registration is one message per node, enabling clean idempotent upserts, and `extensions` (a `map<string>`) is reserved for future fields without breaking schema compatibility.
 
+## Built-in nodes
+
+Not every node lives in a feature worker. The **Loop** is *built in*: the [orchestration service](./orchestration-service.md) runs it itself, so it has no worker and no activity. It still has to appear in the palette and the node search, so at start-up the orchestration service publishes one registration for it in the same format as a worker does (node id `org.projectcontinuum.core.builtin.Loop`, category `Flow Control`, its documentation and a manifest with its settings schemas). Its task queue is the marker `$builtin`, which means "runs inside the orchestrator": the orchestrator never looks it up and never dispatches an activity for it. The send is retried in the background for about two minutes. See [Loops: how they run](./loops.md#model-and-registration).
+
+Node keys and port ids that start with `$` are reserved for system keys such as `$error` and `$variable`, and `$builtin` is a task-queue marker, not a queue name.
+
 ## Credentials
 
 Nodes that need external secrets (API keys, DB passwords) don't receive them automatically:

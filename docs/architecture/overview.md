@@ -56,7 +56,7 @@ flowchart TB
 | Component | Role |
 |-----------|------|
 | `continuum-api-server` | REST entry point for the workbench, node registry, starts/cancels/terminates workflow runs |
-| `continuum-orchestration-service` | Temporal workflow worker that interprets the canvas graph and drives execution. It schedules nodes, routes them to workers, wires outputs to inputs, and publishes status. See [Orchestration Service](./orchestration-service.md). |
+| `continuum-orchestration-service` | Temporal workflow worker that interprets the canvas graph and drives execution. It schedules nodes, routes them to workers, wires outputs to inputs, and publishes status. It also runs the built-in [Loop](../feature-nodes/loop.md) node itself. See [Orchestration Service](./orchestration-service.md). |
 | Temporal | Persists every step of the run and delivers workflow and activity tasks through task queues |
 | Feature workers | Run the actual node logic (`execute()`) as Temporal activities |
 | `continuum-message-bridge` | Forwards Kafka status events to the browser over MQTT, and maintains the node registry |
