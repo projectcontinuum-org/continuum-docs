@@ -20,10 +20,6 @@ The **Loop** node repeats a group of nodes until a condition stops holding. Use 
 
 Unlike the nodes of a [feature worker](../architecture/node-model.md), the Loop has no worker and no activity. The [orchestration service](../architecture/orchestration-service.md) runs it itself and registers it at start-up, so it appears in the node registry under the category **Flow Control**. How it works inside is described in [Loops: how they run](../architecture/loops.md).
 
-:::caution[Workbench support is planned, not shipped]
-The platform (API server, orchestration service and the AI-agent workflow tools) supports loops in this release. The workbench's loop box (drawing a resizable box on the canvas, dragging nodes in and out, collapsing it, a condition editor in the settings dialog) is **planned and not available yet**. Until it ships, create loop workflows through the [REST API](#loops-in-the-workflow-json) or the workflow tools used by AI agents (see [below](#loops-with-the-workflow-tools)). This page describes what the platform does with such a workflow.
-:::
-
 ## How a loop runs
 
 Nodes inside a loop are its **members**. A loop runs its members as one *iteration*, in their normal order, then checks the condition. While the condition holds and the iteration limit is not reached, it resets the members and runs them again. Nodes after the loop start only when the loop has finished, and they receive the outputs of the **last** iteration.
@@ -48,6 +44,24 @@ The edges in the workflow are always between real nodes (`Set seed → Fetch pag
 - An edge may enter the loop (into a member) and an edge may leave it (from a member).
 - A path may **not** leave the loop and come back into it through an outside node (`X1 → Y → X2`, with `X1` and `X2` inside and `Y` outside). `Y` could not run between two iterations, so the validator rejects it.
 - Loops can be nested. A node belongs to its innermost loop.
+
+## Build a loop in the workbench
+
+1. In the workflow editor, find **Loop** under **Flow Control** in the Node Explorer and drag it onto the canvas.
+2. Drag nodes into the Loop box to make them members. Drag a member outside the box to remove it. When loops are nested, a node dropped into the innermost box belongs to that loop.
+3. Select an expanded Loop and drag its resize handles to fit its members. The resize limit prevents shrinking the box past its direct members. Use **collapse** in the header to hide the members; the collapsed box shows the member count. Use **expand** to show them again.
+4. To remove a Loop, select it and delete it. Choose **Delete members**, **Keep members**, or **Cancel** in the prompt. Keeping members removes the Loop but leaves its nodes on the canvas in their existing positions.
+
+Connect workflow edges to member nodes, not to the Loop box: loops have no connectable ports. A drop that would create a cycle across a loop boundary is refused.
+
+### Set the loop condition
+
+Open Loop settings with the header's settings button or by double-clicking the Loop. Edit **Condition** in either mode:
+
+- **Builder** gives you a visual editor for supported comparisons over flow variables and literals, including nested `and`/`or` groups and group negation. A condition that fits this shape opens in the builder.
+- **CEL** lets you write the full condition expression directly. Nonempty expressions the builder cannot represent stay in CEL mode; the dialog explains why the builder is unavailable and shows a CEL-only warning. **Replace with a new builder condition** asks for confirmation before replacing the current expression.
+
+The dialog checks the condition against workflow validation and displays its feedback. If validation is unavailable, it says the condition was not checked; it does not report it as valid.
 
 ## Settings
 
@@ -246,6 +260,8 @@ The six MCP tools that AI agents use to build workflows keep their names and par
 ## What a run looks like
 
 A run's snapshot shows the loop's `data.status`, `data.nodeProgress.message`, a display-only `$variable` output (the variables carried into its last iteration) and, when it failed, its `$error` text. Progress counts only the real nodes, never the loop, and never goes down even though a loop resets its members between iterations.
+
+In the workbench run viewer, open a run to see the Loop and its members. While it is running, the Loop shows progress such as **Iteration 9 of 40**; when it finishes, the Loop shows its final status and message, for example **Warning — Stopped at the limit of 3 iterations**. Expand a collapsed Loop to inspect its members. Member and nested-Loop statuses show the final iteration's results; double-click a node with available outputs to open **Node Outputs**, where **Outputs** and **Flow Variables** are shown on separate tabs.
 
 ## Related
 
