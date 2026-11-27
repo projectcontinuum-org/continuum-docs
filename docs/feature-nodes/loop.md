@@ -140,11 +140,12 @@ Flow variables are how iterations talk to each other and to the condition.
 
 - After each iteration, every flow variable set by any member is **carried into the next iteration's first members** (the members with no input from another member), on top of the values that come from outside the loop.
 - When two members set the same variable, the one later in the run order wins, and a variable set once stays carried.
+- Every member and the loop's condition also get a read-only flow variable `iteration`: the number of the running iteration, starting at 1. In a nested loop a member sees its innermost loop's count. In the condition it is the iteration that just ended (0 in a check before the first iteration), so `vars["iteration"] < 5` works. A value a node sets under this name is ignored, and a node after the loop does not get `iteration`.
 - The **condition reads the end-of-iteration set**. A `before` check on the first pass reads the variables that reach the loop from outside.
 - Nodes **after the loop** inherit the variables of the last iteration: what its first members received (a variable set only in an earlier iteration included) plus what the members set in it.
 - When several nodes outside the loop set the same variable, the one feeding the member that runs earliest in the loop wins, then the lowest input port.
 
-Every node also exports default flow variables such as `restNode_3.executionStatus`, `.durationMs`, `.inputCount` and `.outputCount` (platform 0.0.23+), so a condition can already use `vars["restNode_3.outputCount"] > 0` without any node setting a variable itself.
+Every node also exports default flow variables (see [Flow variables](../architecture/flow-variables.md) for the full list) such as `restNode_3.executionStatus`, `.durationMs`, `.inputCount` and `.outputCount` (platform 0.0.23+), so a condition can already use `vars["restNode_3.outputCount"] > 0` without any node setting a variable itself.
 
 ## Progress, status and failures
 
