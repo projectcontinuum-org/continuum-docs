@@ -36,7 +36,7 @@ See the [`continuum-feature-base` README](https://github.com/projectcontinuum-or
 
 ## Editing a Kotlin script in the workbench
 
-When you open the **Kotlin Script** node's dialog, the code editor gives you completion, hover information and error and warning markers from a Kotlin language server, so you see most mistakes before you run the workflow. Completion knows the two names every script can use, `row` and `flow`.
+When you open the **Kotlin Script** node's dialog, the code editor gives you completion, hover information and error and warning markers from a Kotlin language server, so you see most mistakes before you run the workflow. Completion knows the names the node reports for its scripts. Today these are `row` (the current row) and `flow` (the flow variables, with `get`, `set` and `all`). A worker that does not report them yet gives you a plain code editor; update the base feature to get the full editor. Node authors can report names for their own nodes, see [Design the settings dialog](../contributing/create-new-nodes/design-the-settings-dialog.md#giving-a-code-field-editor-intelligence-scriptcontext).
 
 A small status chip under the editor shows what the language server is doing:
 

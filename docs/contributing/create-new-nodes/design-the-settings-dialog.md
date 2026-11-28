@@ -58,6 +58,46 @@ Controls with `options.format` set to `"credential"` or `"code"` render with the
 
 In the playground, the credential picker shows **mock credentials**. It doesn't connect to a real credentials server, so use it to check the layout, not to test credential access.
 
+## Giving a code field editor intelligence: `scriptContext`
+
+A code field whose script runs with names the node provides (like `row` and `flow` in the Kotlin Script node) can tell the Workbench what those names are. The Workbench then offers completion, hover documentation and error markers for them. Add a `scriptContext` object to the `options` of the code control:
+
+```json
+{
+  "type": "Control",
+  "scope": "#/properties/script",
+  "options": {
+    "format": "code",
+    "language": "kotlin",
+    "rows": 15,
+    "scriptContext": {
+      "language": "kotlin",
+      "bindings": [
+        { "name": "row", "type": "Map<String, Any>" },
+        { "name": "flow", "type": "ScriptFlowVariables" }
+      ],
+      "declarations": "/** … */\ninterface ScriptFlowVariables { … }"
+    }
+  }
+}
+```
+
+| Field | Meaning |
+|-------|---------|
+| `language` | The language of the script. Only `kotlin` is supported. |
+| `bindings` | The names the script can use, each with its Kotlin `type`. A `name` is a plain identifier (letters, digits and `_`, not starting with a digit); a `type` is a non-empty, single-line type. |
+| `declarations` | Kotlin source for the types the bindings use that are not part of the Kotlin standard library. |
+
+Rules:
+
+- `declarations` must not contain a `package` or an `import` line. The Workbench adds its own package, so declarations can only refer to the standard library and to each other.
+- The whole `scriptContext` must stay under 64 KB.
+- Report exactly what the node executes with. The editor trusts the report.
+
+The Kotlin Script node does not keep a hand-written copy of its declarations. The interface `ScriptFlowVariables` lives in its own source file, which the build also ships as a resource (`script-context/ScriptFlowVariables.kt`). The node reads that resource, removes its `package` line and reports the rest. A test fails the build if the report and what the node executes with drift apart, so adding a member to the interface is enough for the editor to offer it.
+
+A control without `scriptContext`, or with one the Workbench rejects as malformed, gets a plain code editor. An older Workbench ignores the option in the same way, and an older worker simply does not report it.
+
 ## Load a real node from your platform
 
 You can also load the schemas of nodes that are already registered with a running platform, for example to tweak the form of an existing node.
