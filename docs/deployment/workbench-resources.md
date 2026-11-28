@@ -7,7 +7,7 @@ sidebar_position: 3
 
 <Lead>
 
-How much memory a workbench pod gets by default, why the default went up, how to change the resources of a workbench that already exists, and what the Kotlin language support adds to the workbench image.
+How much memory a workbench pod gets by default, why the default went up, how to change the resources of a workbench that already exists, and what the Kotlin language support needs.
 
 </Lead>
 
@@ -17,7 +17,7 @@ How much memory a workbench pod gets by default, why the default went up, how to
 
 ## Default memory
 
-A workbench created without a `resources` object (and the management UI's **Small** preset) now gets **memory request 2Gi and limit 4Gi**. It was 512Mi / 1Gi. The reason is the Kotlin language server behind the Kotlin Script node's editor: one server uses about 0.7 to 0.9 GB resident, and the rest of the pod (editor, terminals, other extensions) needs room beside it.
+A workbench created without a `resources` object (and the management UI's **Small** preset) now gets **memory request 2Gi and limit 4Gi**. It was 512Mi / 1Gi. The reason is the Kotlin language server behind the Kotlin Script node's editor: the server uses about 0.5 GB resident after start and up to about 0.9 GB while analysing, and the rest of the pod (editor, terminals, other extensions) needs room beside it.
 
 | Management UI preset | Memory request / limit | Before |
 |----------------------|------------------------|--------|
@@ -51,10 +51,11 @@ A `resources` object whose CPU or memory **request is larger than its limit** is
 
 | | |
 |---|---|
-| Memory of one server | About 0.7 to 0.9 GB resident (measured). |
-| Script dialog plus a `.kt` file open | Two servers, roughly 1.7 to 2 GB (an estimate, not measured). |
-| How the Script dialog's server runs | One shared server for all Script dialogs of a workbench, started on first use. It stops after 10 minutes with no open script, runs with a 512 MB heap, and is restarted when it stops answering or its memory passes 1000 MB. |
-| Many open scripts | With about 10 to 14 open scripts the 512 MB heap can fill; the server is then restarted and completions pause briefly. |
-| Image | A Java 21 runtime (Temurin), the server and the pinned `fwcd.kotlin` extension are bundled. No network is needed at runtime. The image is about 0.4 GB larger than the previous release (415.8 MB measured). |
+| Memory of the server | About 0.5 GB resident just after start and 0.85 to 0.95 GB while analysing (measured with the seeded 512 MB heap). |
+| How many servers | One. The Kotlin Script dialog is a normal editor served by the `fwcd.kotlin` extension, so the dialog and any open `.kt` file share the same server. It starts when the first Kotlin editor opens. |
+| Workspace | The dialog writes temporary files under `.continuum-scripts` in the opened workspace folder, so the workspace must be writable and trusted. Without a folder, or in an untrusted workspace, the dialog uses a plain editor. |
+| Image | A Java 21 runtime (Temurin), the server and the pinned `fwcd.kotlin` extension are bundled. No network is needed at runtime. |
+
+The extension's settings, including the server's Java options, are seeded into the workbench's user settings at start (`kotlin.java.opts`, with a 512 MB heap by default). You can change them in the workbench settings; the paths to the bundled server and runtime are rewritten on every start.
 
 For a local build of the workbench, download the pinned, checksum-verified server with `scripts/download-kotlin-ls.sh` and let `theia download:plugins` install the pinned extension; the exact commands are in the [workbench README](https://github.com/projectcontinuum-org/continuum-workbench).

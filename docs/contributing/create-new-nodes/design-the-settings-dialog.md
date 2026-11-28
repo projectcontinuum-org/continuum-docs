@@ -60,7 +60,7 @@ In the playground, the credential picker shows **mock credentials**. It doesn't 
 
 ## Giving a code field editor intelligence: `scriptContext`
 
-A code field whose script runs with names the node provides (like `row` and `flow` in the Kotlin Script node) can tell the Workbench what those names are. The Workbench then offers completion, hover documentation and error markers for them. Add a `scriptContext` object to the `options` of the code control:
+A code field whose script runs with names the node provides (like `row` and `flow` in the Kotlin Script node) can tell the Workbench what those names are. The Workbench then offers completion, hover documentation and error markers for them in its own code editor, which works on a temporary file in the open workspace folder and needs a trusted workspace (without one the field is a plain editor with a note). Add a `scriptContext` object to the `options` of the code control:
 
 ```json
 {
@@ -95,6 +95,8 @@ Rules:
 - Report exactly what the node executes with. The editor trusts the report.
 
 The Kotlin Script node does not keep a hand-written copy of its declarations. The interface `ScriptFlowVariables` lives in its own source file, which the build also ships as a resource (`script-context/ScriptFlowVariables.kt`). The node reads that resource, removes its `package` line and reports the rest. A test fails the build if the report and what the node executes with drift apart, so adding a member to the interface is enough for the editor to offer it.
+
+Every code control honours its `language` and `rows` options (`rows` is the most lines the editor grows to, 15 when missing), whether or not it has a `scriptContext`.
 
 A control without `scriptContext`, or with one the Workbench rejects as malformed, gets a plain code editor. An older Workbench ignores the option in the same way, and an older worker simply does not report it.
 

@@ -36,19 +36,23 @@ See the [`continuum-feature-base` README](https://github.com/projectcontinuum-or
 
 ## Editing a Kotlin script in the workbench
 
-When you open the **Kotlin Script** node's dialog, the code editor gives you completion, hover information and error and warning markers from a Kotlin language server, so you see most mistakes before you run the workflow. Completion knows the names the node reports for its scripts. Today these are `row` (the current row) and `flow` (the flow variables, with `get`, `set` and `all`). A worker that does not report them yet gives you a plain code editor; update the base feature to get the full editor. Node authors can report names for their own nodes, see [Design the settings dialog](../contributing/create-new-nodes/design-the-settings-dialog.md#giving-a-code-field-editor-intelligence-scriptcontext).
+When you open the **Kotlin Script** node's dialog, the code editor gives you completion, hover information and error and warning markers from the Kotlin language server, so you see most mistakes before you run the workflow. Completion knows the names the node reports for its scripts. Today these are `row` (the current row) and `flow` (the flow variables, with `get`, `set` and `all`). A worker that does not report them yet gives you basic Kotlin and Java completion, hover and type errors (the Kotlin standard library and Java classes such as `java.util.ArrayList`), but no completion for `row` and `flow`; update the base feature to get the full editor. Node authors can report names for their own nodes, see [Design the settings dialog](../contributing/create-new-nodes/design-the-settings-dialog.md#giving-a-code-field-editor-intelligence-scriptcontext).
 
-A small status chip under the editor shows what the language server is doing:
-
-| Chip text | Meaning |
-|-----------|---------|
-| Kotlin language server starting… | The server is starting. The first completions appear after a few seconds; the very first start on a fresh workbench is slower. |
-| Kotlin language server ready | Completion, hover and markers are live. |
-| Kotlin language server unavailable | The server is not running (for example it was restarted and did not recover). The editor keeps working like a plain text box and you can still save. |
+The editor is the workbench's own code editor working on a temporary file in the folder you have open, served by the same Kotlin extension (`fwcd.kotlin`) as your `.kt` files. While the dialog is open you will find the file under `.continuum-scripts` in your workspace; it is hidden from the Explorer and search and removed when you close the dialog. The folder carries its own `.gitignore`, so git ignores it.
 
 The editor adds a hidden wrapper around your code so the server can analyse it. The wrapper is never shown and never stored: what you save is exactly what you typed.
 
-Real `.kt` files you open from the workspace use a different tool, the `fwcd.kotlin` extension, which runs its own language server. Only the Script node dialog uses the editor described here.
+When the editor cannot offer intelligence you get a plain code editor that still saves normally, with a note under it:
+
+| Note | What to do |
+|------|------------|
+| Open a folder to enable code intelligence | Open a folder (**File → Open Folder**). The dialog needs a workspace to keep its temporary files in. |
+| Trust this workspace to enable code intelligence | Approve workspace trust for the folder. The Kotlin extension does not run in an untrusted workspace. |
+| Code intelligence is unavailable for this editor | The temporary files could not be written (for example the folder is read-only) or the editor could not start. You can still edit and save. |
+
+The first time the dialog opens in a session the Kotlin server starts, so the first completions take a few seconds.
+
+Other code fields in node dialogs are plain editors that honour the language and number of rows their node declares (for example FreeMarker for the Rest node's URL and payload, Markdown for the Claude system prompt, JSON for its output schema). Only the Kotlin Script field has code intelligence.
 
 ### Limits
 
