@@ -167,3 +167,5 @@ Kafka + Temporal + all services need ~6–8 GB. Increase Docker's memory limit i
 :::
 
 See the full [continuum-local-setup README](https://github.com/projectcontinuum-org/continuum-local-setup) for more detail.
+
+Next: [explore Color Themes](../color-themes/index.md).
