@@ -193,7 +193,7 @@ A workflow is the same JSON as before (see [Orchestration Service](../architectu
 | Field | On | Meaning |
 |-------|----|---------|
 | `type: "Loop"` | the loop node | The React Flow node type of a loop box. Its `data.nodeModel` (and `data.id`) is `org.projectcontinuum.core.builtin.Loop`. Registered nodes keep `type: "BaseNode"`. |
-| `parentNode` | a member | The id of the **innermost** loop the node is inside. The member's `position` is then relative to that loop, as in React Flow. |
+| `parentId` | a member | The id of the **innermost** loop the node is inside. The member's `position` is then relative to that loop, as in React Flow. |
 | `data.collapsed` | the loop node | Editor state: whether the loop box is shown collapsed. It does not change how the loop runs. |
 
 Both new fields are omitted when unset, so a workflow without loops serializes exactly as before, and unknown properties of a node (editor-only React Flow fields such as `extent`, `style` or `zIndex`) are ignored instead of rejected. A trimmed example, with the loop `L` holding the node `fetch`:
@@ -224,7 +224,7 @@ Both new fields are omitted when unset, so a workflow without loops serializes e
     {
       "id": "fetch",
       "type": "BaseNode",
-      "parentNode": "L",
+      "parentId": "L",
       "position": { "x": 40, "y": 60 },
       "data": { "id": "…", "nodeModel": "…", "properties": {} }
     }
@@ -240,7 +240,7 @@ Both new fields are omitted when unset, so a workflow without loops serializes e
 | Problem | Where it shows |
 |---------|----------------|
 | `type: "Loop"` without the loop `nodeModel`, or the reverse | error on the node |
-| A `parentNode` that is not a node of the workflow, or not a loop | error on the node |
+| A `parentId` that is not a node of the workflow, or not a loop | error on the node |
 | A parent chain that loops back to itself (`'k' -> 'L' -> 'k'`) | error on the node |
 | An edge whose source or target is a loop ("A loop has no ports; connect the nodes inside it instead.") | error on the edge |
 | A path that leaves a loop and comes back through an outside node | error on the loop |
@@ -250,13 +250,13 @@ Both new fields are omitted when unset, so a workflow without loops serializes e
 
 `validate` returns these with `valid: false` and HTTP 200; start and schedule return HTTP 400. A loop is never reported as "not connected". Nothing else about these endpoints changed: no new endpoint, status code or operation id.
 
-Both new fields are part of the [OpenAPI spec](https://github.com/projectcontinuum-org/continuum-platform-core/blob/main/docs/api/continuum-api-server.openapi.yaml) (`WorkflowNode.parentNode`, `NodeData.collapsed`); regenerate clients from it to get them. Older clients keep working because both fields are optional.
+Both new fields are part of the [OpenAPI spec](https://github.com/projectcontinuum-org/continuum-platform-core/blob/main/docs/api/continuum-api-server.openapi.yaml) (`WorkflowNode.parentId`, `NodeData.collapsed`); regenerate clients from it to get them. Older clients keep working because both fields are optional.
 
 ## Loops with the workflow tools
 
 The six MCP tools that AI agents use to build workflows keep their names and parameters. A node of the compact spec has a new optional `parent`: the **key** of the loop it is inside. A loop is a spec node whose `nodeId` is `org.projectcontinuum.core.builtin.Loop`; its `properties` are the settings above. Edges never name a loop.
 
-`validateContinuumWorkflow` applies all the loop rules above, including the condition check, and is authoritative for the condition. `buildContinuumWorkflow` emits the loop as a box (`type: "Loop"`, `collapsed: false`) listed before its members, each member with `parentNode` and a position relative to the box. The box grows to hold its members (40 px padding, 60 px header, at least 520 × 320).
+`validateContinuumWorkflow` applies all the loop rules above, including the condition check, and is authoritative for the condition. `buildContinuumWorkflow` emits the loop as a box (`type: "Loop"`, `collapsed: false`) listed before its members, each member with `parentId` and a position relative to the box. The box grows to hold its members (40 px padding, 60 px header, at least 520 × 320).
 
 ## What a run looks like
 

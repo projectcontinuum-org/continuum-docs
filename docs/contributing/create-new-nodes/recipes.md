@@ -246,7 +246,7 @@ With the loop condition `vars["hasMore"] == true`, the loop runs the node again 
 - **The loop's condition reads the end-of-iteration set.** A variable set by any node inside the loop in one iteration is carried into the next iteration's first nodes and read by the condition. When two nodes set the same name, the one that runs later wins.
 - **Set the variable in every iteration.** Reading a variable that is not set fails the loop, unless the condition does not depend on it. Alternatively, write the condition with a default: `vars[?"hasMore"].orValue(false)`.
 - **Use JSON-friendly values** (strings, numbers, booleans, lists, maps). They travel as JSON. In a condition integers and doubles compare by value, so `vars["page"] < 10` works whichever type the value comes back as.
-- **You don't need to know about loops.** The orchestrator removes the loop fields (`parentNode`, `data.collapsed`) from the node it sends to your worker, so no change to a worker is needed to run inside a loop, and nodes already export default flow variables (`<nodeType>_<nodeId>.outputCount`, `.durationMs`, ...) a condition can use.
+- **You don't need to know about loops.** The orchestrator removes the loop fields (`parentId`, `data.collapsed`) from the node it sends to your worker, so no change to a worker is needed to run inside a loop, and nodes already export default flow variables (`<nodeType>_<nodeId>.outputCount`, `.durationMs`, ...) a condition can use.
 
 :::note
 The code on this page was written against platform `0.0.23` and has not been compiled as part of the template. The flow variable calls are the `ExecutionContext` API of `continuum-commons`.

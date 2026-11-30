@@ -48,7 +48,7 @@ flowchart TB
 
 | Piece | Where | Role |
 |-------|-------|------|
-| Model fields | `continuum-commons` | `Node.parentNode` and `NodeData.collapsed`; the `Loop` node type and node id constants |
+| Model fields | `continuum-commons` | `Node.parentId` and `NodeData.collapsed`; the `Loop` node type and node id constants |
 | Loop definition | `continuum-commons` | The registered definition of the Loop: properties schema, UI schema, defaults, documentation |
 | Validation rules | `continuum-commons` | Structure rules (membership, parent cycles, no edges to a loop, per-scope cycle check) and the condition contract. Shared by run start and the AI-agent tools |
 | `continuum-loop-condition` | new module | The cel-java implementation of the condition validator and evaluator |
@@ -58,7 +58,7 @@ flowchart TB
 
 ## Model and registration
 
-A loop is an entry of `nodes` with `type: "Loop"` and `data.nodeModel` `org.projectcontinuum.core.builtin.Loop`. Its members point to it with `parentNode`, a single pointer, so nesting is a tree by construction and a node is in at most one innermost loop. Edges always connect real members; a loop has no ports.
+A loop is an entry of `nodes` with `type: "Loop"` and `data.nodeModel` `org.projectcontinuum.core.builtin.Loop`. Its members point to it with `parentId`, a single pointer, so nesting is a tree by construction and a node is in at most one innermost loop. Edges always connect real members; a loop has no ports.
 
 The Loop is registered by the orchestration service, not by a worker. At `ApplicationReadyEvent` it publishes one `FeatureRegistrationRequest` (Avro, keyed by node id, like a worker's registration, see [Node Model & Feature Registration](./node-model.md)) with:
 
@@ -71,7 +71,7 @@ The Loop is registered by the orchestration service, not by a worker. At `Applic
 
 The message bridge upserts it like any node, so the Loop shows up in the node registry once a new orchestration service has started. The send runs on a background thread and is retried with backoff (5 attempts, waiting 5, 10, 20 and 40 seconds); a failed attempt is logged as a warning and the last as an error. Start-up never waits for it and shutting the service down stops pending retries. If the schema registry stays down longer than that, restart the orchestration service once it is reachable.
 
-Because a loop has no activity, the activity initializer and the readiness logic skip it: a loop never gets a task queue or a stub, so a workflow with a loop no longer fails initialization. A node is sent to its worker **without** `parentNode` and `data.collapsed`, so a worker built on an older `continuum-commons` never sees the loop fields.
+Because a loop has no activity, the activity initializer and the readiness logic skip it: a loop never gets a task queue or a stub, so a workflow with a loop no longer fails initialization. A node is sent to its worker **without** `parentId` and `data.collapsed`, so a worker built on an older `continuum-commons` never sees the loop fields.
 
 ## Running a loop
 
