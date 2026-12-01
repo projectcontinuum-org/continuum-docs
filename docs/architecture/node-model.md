@@ -41,17 +41,17 @@ Node documentation is auto-loaded from `resources/<package>/<ClassName>.doc.md` 
 
 ## How a node ends up in the registry
 
-At startup, each worker publishes its available nodes to Kafka so the platform can build a central registry of "which node lives on which worker":
+Each worker announces its nodes to Kafka when it starts and then **again every interval (60 seconds by default)**, so the platform can build a central registry of "which node lives on which worker" and know which workers are still alive:
 
 ```mermaid
 flowchart LR
-  W[/"🧩 <b>Worker starts</b><br/>finds every @ContinuumNode<br/>bean via Spring"/]
-  K[["📨 <b>Kafka topic</b><br/>FeatureRegistration<br/><i>Avro binary</i>"]]
-  B["🔁 <b>Message Bridge</b><br/>consumes and upserts<br/>one row per node"]
-  DB[("🐘 <b>PostgreSQL</b><br/>registered_nodes<br/>nodeId + taskQueue")]
-  UI(["🖥️ <b>Workbench palette</b><br/>your node appears"])
+  W[/"🧩 <b>Worker</b><br/>finds every @ContinuumNode<br/>bean via Spring<br/>announces all nodes every 60 s"/]
+  K[["📨 <b>Kafka topic</b><br/>FeatureRegistration<br/><i>Avro binary, ttlSeconds</i>"]]
+  B["🔁 <b>Message Bridge</b><br/>expires_at = record time + ttl<br/>upserts one row per placement"]
+  DB[("🐘 <b>PostgreSQL</b><br/>node_tree_entries<br/>nodeId + taskQueue + expires_at")]
+  UI(["🖥️ <b>Workbench palette</b><br/>lists live nodes only"])
 
-  W ==>|"publish"| K ==> B ==>|"upsert"| DB -.->|"served via API"| UI
+  W ==>|"publish, every interval"| K ==> B ==>|"upsert"| DB -.->|"served via API"| UI
 
   classDef ui fill:#8b5cf633,stroke:#8b5cf6,stroke-width:2px
   classDef core fill:#ec489933,stroke:#ec4899,stroke-width:2px
@@ -68,10 +68,10 @@ flowchart LR
 
 <Steps>
 
-1. On `ApplicationReadyEvent`, the worker iterates every `ContinuumNodeModel` bean it has.
-2. For each node, it builds a `FeatureRegistrationRequest` — containing `nodeId` (fully-qualified class name), `workerId`, `featureId`, `taskQueue`, a JSON `nodeManifest` (ports, schemas, title, icon), and the node's documentation markdown — and publishes it to Kafka (Avro, keyed by `nodeId`).
-3. `continuum-message-bridge` consumes the message and performs an atomic upsert into the `registered_nodes` table.
-4. The orchestration service's `InitializeActivity` later queries this registry (via the API server) to resolve which task queue should run each node in a workflow.
+1. On `ApplicationReadyEvent`, the worker reads the registration data of every `ContinuumNodeModel` bean it has, once, and starts a heartbeat on a daemon thread.
+2. In every round (the first one runs at once, later ones after the interval) it builds one `FeatureRegistrationRequest` per node — containing `nodeId` (fully-qualified class name), `workerId`, `featureId`, `taskQueue`, a JSON `nodeManifest` (ports, schemas, title, icon), the node's documentation markdown, the categories and a `ttlSeconds` — and publishes it to Kafka (Avro, keyed by `nodeId`).
+3. `continuum-message-bridge` consumes the message, works out when the registration expires and performs an atomic upsert into the `node_tree_entries` table, which holds the palette as a tree of categories and node placements.
+4. The API server lists a node in the palette and in search only while its `expires_at` is in the future. Lookups by exact node id ignore expiry: the orchestration service's `InitializeActivity` later queries this registry (via the API server) to resolve which task queue should run each node in a workflow, and that keeps working for a node whose worker is briefly away.
 
 </Steps>
 
@@ -79,9 +79,27 @@ flowchart LR
 
 `nodeManifest` is kept as an opaque JSON string (not typed Avro fields) so the schema stays forward-compatible as `NodeData` evolves. Registration is one message per node, enabling clean idempotent upserts, and `extensions` (a `map<string>`) is reserved for future fields without breaking schema compatibility.
 
+### Registrations expire
+
+A registration is a lease, not a record: it says "this node is available, for the next `ttlSeconds`". Announcing again renews it; when the announcements stop, the node drops out of the palette by itself and nothing is deleted.
+
+| Part | What it does |
+|------|--------------|
+| `ttlSeconds` in the Avro message | Optional field of type `union { null, int }`, default `null`. A **duration** in whole seconds counted from when the message was produced, never a point in time. Old and new messages still decode in both directions, so old and new workers and bridges can run together. |
+| Heartbeat in the worker starter | Re-sends every node each interval (default 60 s, with up to 10 % jitter that only shortens the wait). The time to live (default 180 s) must be greater than the interval; keep it at three intervals or more so one lost announcement does not hide a node. Every round reuses the same `workerId`; a failing node or round does not stop the others or the next round. |
+| Expiry in the bridge | `expires_at = min(Kafka record timestamp, now) + clamp(ttlSeconds)`. The time to live is clamped into 30 to 3600 s (a clamped message is logged, not rejected). A record time in the future counts as now, so a producer clock that runs ahead cannot extend a registration. A message whose expiry is already in the past on arrival (a replayed backlog) is skipped. |
+| `node_tree_entries.expires_at` | Nullable `TIMESTAMPTZ`, overwritten by every upsert, so the latest message decides. All placements of one node (it can sit under several category paths) get the same value. `NULL` means the producer reported no time to live. |
+| Listing in the API server | A node is listed when `type = 'CONTINUUM_NODE' AND expires_at IS NOT NULL AND expires_at > now()` (database clock); a category only while a listed node sits below it, at any depth. Palette children, search and the MCP list and search tools use this rule; exact-id lookups do not. |
+
+A worker built on an older starter announces once and without `ttlSeconds`. The bridge stores it with `expires_at = NULL`, so lookups by id work, but it is never listed. For the operator's view of this (upgrade order, settings, clocks, troubleshooting) see [Operating node registration](../deployment/node-registration-operations.md).
+
+:::note[For node authors]
+You do nothing: the heartbeat belongs to the worker starter, not to your node. The only requirement is that your worker uses a `continuum-worker-springboot-starter` of 0.0.23 or later; a node on an older starter is announced once and then hidden from the palette.
+:::
+
 ## Built-in nodes
 
-Not every node lives in a feature worker. The **Loop** is *built in*: the [orchestration service](./orchestration-service.md) runs it itself, so it has no worker and no activity. It still has to appear in the palette and the node search, so at start-up the orchestration service publishes one registration for it in the same format as a worker does (node id `org.projectcontinuum.core.builtin.Loop`, category `Flow Control`, its documentation and a manifest with its settings schemas). Its task queue is the marker `$builtin`, which means "runs inside the orchestrator": the orchestrator never looks it up and never dispatches an activity for it. The send is retried in the background for about two minutes. See [Loops: how they run](./loops.md#model-and-registration).
+Not every node lives in a feature worker. The **Loop** is *built in*: the [orchestration service](./orchestration-service.md) runs it itself, so it has no worker and no activity. It still has to appear in the palette and the node search, so the orchestration service publishes one registration for it in the same format as a worker does, at start-up and then every interval like a worker's nodes (node id `org.projectcontinuum.core.builtin.Loop`, category `Flow Control`, its documentation and a manifest with its settings schemas). Its task queue is the marker `$builtin`, which means "runs inside the orchestrator": the orchestrator never looks it up and never dispatches an activity for it. The start-up send is retried in the background for about two minutes, and the regular announcement keeps the Loop listed while the service runs. See [Loops: how they run](./loops.md#model-and-registration).
 
 Node keys and port ids that start with `$` are reserved for system keys such as `$error` and `$variable`, and `$builtin` is a task-queue marker, not a queue name. The `$variable` key carries [flow variables](./flow-variables.md).
 

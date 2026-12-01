@@ -59,6 +59,7 @@ Feature workers are versioned with the platform they were built against (`contin
 :::warning Upgrading to platform 0.0.23
 - **Rebuild and upgrade every feature worker to 0.0.23 first.** A worker built against platform 0.0.22 or older fails every node against a 0.0.23 orchestration service.
 - **There is no mixed-version mode.** Every node exports default flow variables from 0.0.23 on (`restNode_3.executionStatus`, `.durationMs`, ...), so every workflow carries the `$variable` key. A worker older than 0.0.23 tries to download that key from S3 and fails every node that has an upstream node.
+- **A worker that is not on the 0.0.23 starter disappears from the node palette.** Nodes are now listed only while their worker keeps announcing them (every 60 seconds, valid for 180). An older worker announces once and is stored but never listed, so its nodes vanish from the palette, the search and the MCP tools, although workflows that use them keep running. Upgrade `continuum-platform` (the message bridge before the API server) and every worker; see [Operating node registration](./node-registration-operations.md#upgrading-to-0023).
 
 Details: [platform 0.0.23 upgrade notes](https://github.com/projectcontinuum-org/continuum-platform-core/blob/main/release_notes/RELEASE_NOTES_v0.0.23.md#upgrade-notes).
 :::

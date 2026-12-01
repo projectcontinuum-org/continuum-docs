@@ -69,7 +69,9 @@ The Loop is registered by the orchestration service, not by a worker. At `Applic
 | task queue | `$builtin`, a marker meaning "no Temporal queue, no activity" |
 | category | `Flow Control` |
 
-The message bridge upserts it like any node, so the Loop shows up in the node registry once a new orchestration service has started. The send runs on a background thread and is retried with backoff (5 attempts, waiting 5, 10, 20 and 40 seconds); a failed attempt is logged as a warning and the last as an error. Start-up never waits for it and shutting the service down stops pending retries. If the schema registry stays down longer than that, restart the orchestration service once it is reachable.
+The message bridge upserts it like any node, so the Loop shows up in the node registry once a new orchestration service has started. The send runs on a background thread and is retried with backoff (5 attempts, waiting 5, 10, 20 and 40 seconds); a failed attempt is logged as a warning and the last as an error. Start-up never waits for it and shutting the service down stops pending retries.
+
+Like every node, the Loop's registration expires: each message carries a time to live (180 seconds by default), and after the start-up registration the orchestration service announces it again every 60 seconds with the same worker id, so the Loop stays in the palette while the service runs. A heartbeat that fails is logged and the next one tries again, so if the schema registry was down longer than the start-up retries, the Loop appears as soon as a later heartbeat gets through, with no restart. The timing is set with `continuum.core.orchestration.registration.interval-seconds`, `.ttl-seconds` and `.jitter-percent`; see [Operating node registration](../deployment/node-registration-operations.md#configuration).
 
 Because a loop has no activity, the activity initializer and the readiness logic skip it: a loop never gets a task queue or a stub, so a workflow with a loop no longer fails initialization. A node is sent to its worker **without** `parentId` and `data.collapsed`, so a worker built on an older `continuum-commons` never sees the loop fields.
 

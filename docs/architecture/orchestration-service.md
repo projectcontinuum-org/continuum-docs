@@ -150,3 +150,6 @@ The `temporal-search-attributes-init` service in the local compose stack creates
 | `CONTINUUM_API_SERVER_BASE_URL` (`continuum.core.orchestration.api-server-base-url`) | `http://localhost:8081` | API server used to resolve node task queues |
 | `CONTINUUM_KAFKA_MAIN_BROKER_LIST` | `localhost:39092,…` | Kafka brokers for status events |
 | `CONTINUUM_KAFKA_MAIN_SCHEMA_REGISTRY` | `http://localhost:38080` | Schema Registry. From 0.0.23 also needed to publish the built-in Loop's registration (Avro) at start-up |
+| `continuum.core.orchestration.registration.interval-seconds` | `60` | How often the built-in Loop is announced again (greater than 0) |
+| `continuum.core.orchestration.registration.ttl-seconds` | `180` | How long each announcement keeps the Loop listed in the palette; must be greater than the interval |
+| `continuum.core.orchestration.registration.jitter-percent` | `10` | 0 to 50; shortens each wait by a random share of the interval |
