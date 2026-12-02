@@ -73,7 +73,7 @@ If the palette is empty, the worker didn't register. Check [http://localhost:809
 | API server | [http://localhost:8080](http://localhost:8080) |
 | Your worker | [http://localhost:8090/actuator/health](http://localhost:8090/actuator/health) |
 | Temporal UI | [http://localhost:38081](http://localhost:38081) |
-| Kafka UI | [http://localhost:38082](http://localhost:38082) |
+| Redpanda Console | [http://localhost:38082](http://localhost:38082) |
 | MinIO console | [http://localhost:39001](http://localhost:39001) (`minioadmin` / `minioadmin`) |
 
 Next: [take a tour of what you just ran](./step-2-tour-the-template.md).

@@ -107,7 +107,7 @@ flowchart LR
 | Temporal UI | [localhost:38081](http://localhost:38081) | Inspect running workflows, view execution history, debug |
 | Kafka (3-node KRaft cluster) | 39092–39094 | Carries real-time execution events from the orchestration service to the browser, and node registrations from workers |
 | Schema Registry | [localhost:38080](http://localhost:38080) | Avro schemas for Kafka messages |
-| Kafka UI | [localhost:38082](http://localhost:38082) | Browse Kafka topics, messages, consumer groups |
+| Redpanda Console | [localhost:38082](http://localhost:38082) | Browse Kafka topics, messages, schemas, consumer groups |
 | Mosquitto | 31883 (TCP), 31884 (WS) | MQTT broker — last hop pushing execution events to the browser over WebSockets |
 | MinIO | [localhost:39000](http://localhost:39000) (API), [localhost:39001](http://localhost:39001) (Console) | S3-compatible storage for Parquet data files passed between nodes |
 

@@ -16,7 +16,7 @@ sidebar_position: 1
 
 | Chart | Description | Required |
 |-------|-------------|----------|
-| `continuum-infra` | Core infrastructure — PostgreSQL, Temporal, Kafka, Schema Registry, Kafka UI, Mosquitto, MinIO | Yes |
+| `continuum-infra` | Core infrastructure — PostgreSQL, Temporal, Kafka, Schema Registry, Redpanda Console, Mosquitto, MinIO | Yes |
 | `continuum-platform` | Application services — API Server, Orchestration Service, Message Bridge, Workbench | Yes |
 | `continuum-sso` | Optional Single Sign-On — OAuth2 Proxy with Keycloak OIDC | No |
 
