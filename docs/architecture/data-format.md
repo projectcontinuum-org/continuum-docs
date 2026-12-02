@@ -59,7 +59,7 @@ Every file of a run lives under the run's **workflow id**: the id that `POST /ap
 | Downloaded input file | `<cache-storage-path>/<workflowId>/<nodeId>/input.<portId>.parquet` |
 | KNIME node working folder | `<KNIME workflow root folder>/<workflowId>/<nodeId>` |
 
-`<bucket-base-path>` is `continuum.core.worker.storage.bucket-base-path` (environment variable `CONTINUUM_CACHE_BUCKET_BASE_PATH`, default `workflow-data`). `<cache-storage-path>` is `continuum.core.worker.cache-storage-path` (`CONTINUUM_CACHE_STORAGE_PATH`, default `./.continuum-cache/workflow-data`).
+`<bucket-base-path>` is `continuum.core.worker.storage.bucket-base-path` (environment variable `CONTINUUM_CACHE_BUCKET_BASE_PATH`, default `workflow-data`). `<cache-storage-path>` is `continuum.core.worker.cache-storage-path` (`CONTINUUM_CACHE_STORAGE_PATH`, default `./.continuum-cache/worker/workflow-data`). The api-server keeps its own read cache in another folder (`CONTINUUM_CACHE_DIRECTORY`, default `./.continuum-cache/api-server/workflow-data`). Never point the two at the same folder: the api-server could serve a file the worker is still writing, and each side's cleanup would delete the other's files.
 
 For example, node `2` of a run with workflow id `3f2c9a1e-…` writes its `data` port to `workflow-data/3f2c9a1e-…/2/output.data.parquet`, and the run record points to `{remote}3f2c9a1e-…/2/output.data.parquet`.
 
