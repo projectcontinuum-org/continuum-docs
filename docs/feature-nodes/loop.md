@@ -248,6 +248,8 @@ Both new fields are omitted when unset, so a workflow without loops serializes e
 | An invalid condition | one error on the loop's `condition`: "Loop 'L': the condition `<reason>`: `<CEL message>` (column n)." |
 | A loop with no nodes inside, a condition that reads no flow variable, a `maxIterations` that may exceed the history budget | warnings (never block a start) |
 
+Every node id, loops included, must also follow the [node id rule](../architecture/api-request-rules.md#node-ids) (1 to 64 letters, digits or underscores), and `parentId` names such an id.
+
 `validate` returns these with `valid: false` and HTTP 200; start and schedule return HTTP 400. A loop is never reported as "not connected". Nothing else about these endpoints changed: no new endpoint, status code or operation id.
 
 Both new fields are part of the [OpenAPI spec](https://github.com/projectcontinuum-org/continuum-platform-core/blob/main/docs/api/continuum-api-server.openapi.yaml) (`WorkflowNode.parentId`, `NodeData.collapsed`); regenerate clients from it to get them. Older clients keep working because both fields are optional.

@@ -21,7 +21,7 @@ Flow variables are small named JSON values that travel along the edges of a work
 
 ## Variables set by the worker SDK for every node (platform 0.0.23+)
 
-Every node run exports these, named `<prefix>.<variable>`. The prefix is the node type in camelCase plus the node's id, for example `restNode_3.durationMs` for node `3` of type `RestNodeModel`. The id keeps the names unique, so two nodes of the same type never overwrite each other.
+Every node run exports these, named `<prefix>.<variable>`. The prefix is the node type in camelCase plus the node's id, for example `restNode_3.durationMs` for node `3` of type `RestNodeModel`. The id keeps the names unique, so two nodes of the same type never overwrite each other. Node ids are 1 to 64 letters, digits or underscores (see [Ids and request rules](./api-request-rules.md#node-ids)), so the id appears in the name as it is.
 
 | Variable | Type | Present |
 |----------|------|---------|

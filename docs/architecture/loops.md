@@ -160,7 +160,7 @@ A workflow without loops gives exactly the same issues as before.
 
 ## Stopping a run
 
-`terminate` and `cancel` behave as described in [Orchestration Service](./orchestration-service.md#failure-retries--cancellation), with one change that matters for stuck loops: once Temporal's `terminate()` has returned (the API server issues it 5 seconds after sending the `notifyTerminating` signal), the API server **also writes `TERMINATED` and the end time to the run record itself**. A run that is stuck retrying a workflow task never runs its signal handler, so before this its record stayed `RUNNING` for ever. The message bridge ignores a later, non-`TERMINATED` event for a `TERMINATED` row. Cancel is unchanged: a run that cannot handle the cancellation stays `RUNNING`.
+`terminate` and `cancel` behave as described in [Orchestration Service](./orchestration-service.md#failure-retries--cancellation), with one change that matters for stuck loops: once Temporal's `terminate()` has returned (the API server issues it 5 seconds after sending the `notifyTerminating` signal), the API server **also writes `TERMINATED` and the end time to the run record itself**. A run that is stuck retrying a workflow task never runs its signal handler, so before this its record stayed `RUNNING` for ever. The message bridge ignores a later, non-`TERMINATED` event for a `TERMINATED` row, and the first final status of a run always wins (see [The first final status wins](./orchestration-service.md#failure-retries--cancellation)). Cancel is unchanged: a run that cannot handle the cancellation stays `RUNNING`.
 
 ## Working on the loop code
 

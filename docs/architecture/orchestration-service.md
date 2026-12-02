@@ -102,7 +102,7 @@ A node's output `PortData` carries a remote reference to its Parquet file in Min
 | A node activity throws, times out, or exhausts its retries | Converts the `ActivityFailure` into a `$error` output for that node only. Independent branches keep running; descendants of the failed node simply never become ready. |
 | One or more nodes failed by the end | Publishes `FAILED` and ends the workflow with a non-retryable `ApplicationFailure` (`WorkflowExecutionFailed`) carrying `nodeErrors` and the successful `nodeToOutputsMap`. |
 | User cancels | The API server first sends the `notifyCancelling` signal, which pins the status to `CANCELLED`, then issues Temporal `cancel()`. Nodes that are still `BUSY` are marked `CANCELLED` and a final event is published. |
-| User terminates | The API server sends the `notifyTerminating` signal, which pins the status to `TERMINATED` and updates the search attribute, then issues Temporal `terminate()` 5 seconds later. Workflow code can't run after a terminate, so the signal is the orchestrator's last chance to report. Since 0.0.23, once `terminate()` has returned the API server also writes `TERMINATED` to the run record itself, so a run that was stuck and never handled the signal no longer stays `RUNNING`. |
+| User terminates | The API server sends the `notifyTerminating` signal, which pins the status to `TERMINATED` and updates the search attribute, then issues Temporal `terminate()` 5 seconds later. Workflow code can't run after a terminate, so the signal is the orchestrator's last chance to report. Since 0.0.23, once `terminate()` has returned the API server also writes `TERMINATED` to the run record itself, so a run that was stuck and never handled the signal no longer stays `RUNNING`. It does so only while the record is not final yet (see below). |
 
 Default activity options per node stub:
 
@@ -111,6 +111,16 @@ Default activity options per node stub:
 - Retry: exponential backoff (coefficient 2.0, max interval 100 s), up to **500 attempts**
 
 A node can override any of these retry fields through `NodeData.retryOptions` (`initialIntervalSeconds`, `backoffCoefficient`, `maximumIntervalSeconds`, `maximumAttempts`, `doNotRetry`). Fields it doesn't set fall back to the defaults.
+
+:::info[The first final status wins]
+`FINISHED`, `FAILED`, `CANCELLED` and `TERMINATED` are final. Once a run record has one of them, it is never reopened: the message bridge ignores a later event with a non-final or a different final status, and the API server's own `TERMINATED` write leaves a final record unchanged. Only an event with the same final status is still applied, so the run's own last event can refresh its outputs and snapshot.
+
+- A run that is **cancelled and then terminated stays `CANCELLED`** in its record (Temporal shows it as terminated), because the cancel already recorded a final status.
+- A run that ends on its own during the 5 seconds before the terminate keeps the status it ended with.
+- An operator-side **Temporal reset** of a finished run does not reopen it: the reset execution runs, under the same workflow id, and overwrites that run's output files, but the record keeps its first final status. Reset is not offered through the API.
+
+Events of one run reach the bridge in order (they are keyed by the workflow id), so the only conflicting writer is the API server's terminate write. A final-status guard covers it without any per-execution id.
+:::
 
 :::info[Failed runs are `FAILED`]
 When any node (or [loop](../feature-nodes/loop.md)) fails, the run's final status is `FAILED`, in the run record and in the MQTT events as well as in Temporal. A run in which no node failed is `FINISHED`. Runs recorded before 0.0.23 that had a failed node keep `FINISHED`.
@@ -122,7 +132,7 @@ A graph can contain **loops**: boxes that repeat their member nodes while a CEL 
 
 ## Live status
 
-The orchestrator is the **only** source of execution status events. Whenever a node starts, completes or reports progress, it publishes a `WorkflowUpdateEvent` to the Kafka topic `continuum-core-event-WorkflowExecutionSnapshot`, keyed by workflow ID. The event contains the full workflow model (node statuses, animated edges), every node's outputs and errors, overall progress (completed nodes ÷ total nodes), owner, and schedule ID. `continuum-message-bridge` consumes this topic, forwards each event to MQTT for the browser, and syncs it to the database.
+The orchestrator is the **only** source of execution status events. Whenever a node starts, completes or reports progress, it publishes a `WorkflowUpdateEvent` to the Kafka topic `continuum-core-event-WorkflowExecutionSnapshot`, keyed by workflow ID. The event contains the full workflow model (node statuses, animated edges), every node's outputs and errors, overall progress (completed nodes ÷ total nodes), owner, and schedule ID. It carries no Temporal run id; the workflow ID identifies the run, and the bridge ignores fields it does not know, so an event from an older orchestration service that still sends `runId` is stored normally. `continuum-message-bridge` consumes this topic, forwards each event to MQTT for the browser, and syncs it to the database.
 
 Workers report fine-grained progress by sending the `updateNodeProgressSignal` signal to the running workflow. The orchestrator stores the progress on the node and publishes a fresh event.
 
