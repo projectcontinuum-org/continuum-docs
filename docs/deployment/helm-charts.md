@@ -22,6 +22,8 @@ sidebar_position: 1
 
 Feature workers (`continuum-feature-base`, `continuum-feature-cheminformatics`, `continuum-feature-ai`, `continuum-feature-knime`) are **not** part of this chart repo — each lives in its own repo with its own standalone chart, installable as an independent release into the same namespace.
 
+New to Continuum and just want to try it on your own computer? Use the [minikube quick start](../getting-started/minikube-quickstart.md) instead.
+
 ## Add the repository
 
 ```bash
