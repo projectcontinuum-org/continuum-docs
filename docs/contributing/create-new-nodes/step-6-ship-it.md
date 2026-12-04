@@ -213,7 +213,7 @@ You don't need to set Kafka, MinIO or the API server addresses locally; the work
 | `CONTINUUM_MINIO_ENDPOINT` | `http://localhost:39000` | Object storage for node data |
 | `CONTINUUM_MINIO_USERNAME` / `_PASSWORD` | `minioadmin` | MinIO credentials |
 | `CONTINUUM_CREDENTIALS_SERVER_BASE_URL` | `http://localhost:8083` | Only for nodes that call `getCredential()`. The template chart doesn't set it; see [Use a credential](./recipes.md#use-a-credential). |
-| `CONTINUUM_CACHE_STORAGE_PATH` | `./.continuum-cache/worker/workflow-data` | Local scratch folder, one subfolder per run (workflow id) and node. See [Data Format](../../architecture/data-format.md#where-node-outputs-are-stored) |
+| `CONTINUUM_CACHE_STORAGE_PATH` | `./.continuum-cache/worker/workflow-data` | Local scratch folder, one subfolder per run (workflow id), node and execution; each is deleted when its attempt is over. See [Data Format](../../architecture/data-format.md#where-node-outputs-are-stored) |
 | `CONTINUUM_CORE_WORKER_FLOW_VARIABLES_MAX_SIZE_BYTES` | `65536` | Maximum JSON size of the flow variables one node sets (`continuum.core.worker.flow-variables.max-size-bytes`). Larger fails the node. Platform 0.0.23+ |
 | `SERVER_PORT` | `8090` | Worker HTTP port (8080 belongs to the API server) |
 

@@ -117,7 +117,7 @@ A node can override any of these retry fields through `NodeData.retryOptions` (`
 
 - A run that is **cancelled and then terminated stays `CANCELLED`** in its record (Temporal shows it as terminated), because the cancel already recorded a final status.
 - A run that ends on its own during the 5 seconds before the terminate keeps the status it ended with.
-- An operator-side **Temporal reset** of a finished run does not reopen it: the reset execution runs, under the same workflow id, and overwrites that run's output files, but the record keeps its first final status. Reset is not offered through the API.
+- An operator-side **Temporal reset** of a finished run does not reopen it: the reset execution runs under the same workflow id and stores its outputs in new execution folders next to the earlier ones, but the record keeps its first final status. Reset is not offered through the API.
 
 Events of one run reach the bridge in order (they are keyed by the workflow id), so the only conflicting writer is the API server's terminate write. A final-status guard covers it without any per-execution id.
 :::

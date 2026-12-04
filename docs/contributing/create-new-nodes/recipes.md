@@ -252,6 +252,21 @@ With the loop condition `vars["hasMore"] == true`, the loop runs the node again 
 The code on this page was written against platform `0.0.23` and has not been compiled as part of the template. The flow variable calls are the `ExecutionContext` API of `continuum-commons`.
 :::
 
+## Keep your own files per execution
+
+A node that writes files of its own (for example results on a local disk) can keep the files of different executions apart. Take the `ExecutionContext` overload of `execute()` and read `executionContext.nodeExecution`. It has three values: `workflowId`, `nodeId` and `folderName`, the execution folder the worker created for this attempt (`<yyyyMMdd>T<HHmmssSSS>Z-<uuid v4>`, see [Data Format](../../architecture/data-format.md#where-node-outputs-are-stored)). Each retry and each loop iteration gets a new `folderName`.
+
+```kotlin
+val execution = executionContext.nodeExecution
+val resultsFolder = if (execution != null) {
+  File(baseFolder, "${execution.workflowId}/${execution.nodeId}/${execution.folderName}")
+} else {
+  baseFolder   // not run by a worker, for example in a unit test
+}
+```
+
+`nodeExecution` is null when the context was not built by a worker (`ExecutionContext()`, `ExecutionContext.EMPTY` or the three-parameter constructor), so handle that case. It is optional: existing nodes need no change. The workflow id of a scheduled run contains `:`, so check that your target file system accepts it. The [KNIME Workflow Executor](../../feature-nodes/knime.md#where-results-are-kept) uses this to keep its results.
+
 ## Change a node's retry behaviour
 
 By default a failing node is retried with the workflow's retry policy. To give one node its own policy, set `retryOptions` in its metadata:

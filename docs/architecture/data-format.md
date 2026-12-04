@@ -43,7 +43,7 @@ flowchart LR
     Output files are named `output.{portId}.parquet`; input files `input.{portId}.parquet`.
   </Card>
   <Card icon="🗂️" title="Staging" color="green">
-    Files are staged in a local cache folder per run and node, `<cache-storage-path>/<workflowId>/<nodeId>`, before upload to (or after download from) MinIO, the platform's S3-compatible object store.
+    Files are staged in a local cache folder per execution of a node, `<cache-storage-path>/<workflowId>/<nodeId>/<executionFolder>`, before upload to (or after download from) MinIO, the platform's S3-compatible object store.
   </Card>
 </CardGrid>
 
@@ -51,22 +51,26 @@ flowchart LR
 
 Every file of a run lives under the run's **workflow id**: the id that `POST /api/v1/workflow` returns, that the run history (`GET /api/v1/workflow-runs/{workflowId}`) is keyed by, and that cancel and terminate take. You use this one id for a run everywhere, including when you read its outputs.
 
+Below the workflow id and the node id, every **execution** of a node gets its own **execution folder**. An execution is one attempt: the first run, each retry, and each iteration of a [loop](./loops.md). The worker names the folder when the attempt starts: `<yyyyMMdd>T<HHmmssSSS>Z-<uuid v4>`. The first part is the attempt's start time in UTC, to the millisecond, and the second part is a random UUID. For example: `20261203T142501123Z-6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b`. Because the time comes first, the folders of one node sort by start time. The name has no `:`, so it is a plain folder name on every file system and in every S3 key. The UUID keeps two attempts that start in the same millisecond apart.
+
 | What | Location |
 |------|----------|
-| Output file in object storage | `<bucket-base-path>/<workflowId>/<nodeId>/output.<portId>.parquet` |
-| Reference the node returns (`PortData.data`, and `nodeToOutputMap` in the run record) | `{remote}<workflowId>/<nodeId>/output.<portId>.parquet` |
-| Worker scratch folder of a node | `<cache-storage-path>/<workflowId>/<nodeId>` |
-| Downloaded input file | `<cache-storage-path>/<workflowId>/<nodeId>/input.<portId>.parquet` |
+| Output file in object storage | `<bucket-base-path>/<workflowId>/<nodeId>/<executionFolder>/output.<portId>.parquet` |
+| Reference the node returns (`PortData.data`, and `nodeToOutputMap` in the run record) | `{remote}<workflowId>/<nodeId>/<executionFolder>/output.<portId>.parquet` |
+| Worker scratch folder of one execution | `<cache-storage-path>/<workflowId>/<nodeId>/<executionFolder>` |
+| Downloaded input file | `<cache-storage-path>/<workflowId>/<nodeId>/<executionFolder>/input.<portId>.parquet` |
 | KNIME node working folder | `<KNIME workflow root folder>/<workflowId>/<nodeId>` |
+| Results of the [KNIME Workflow Executor](../feature-nodes/knime.md#where-results-are-kept) | `<results location>/<workflowId>/<nodeId>/<executionFolder>/<file>.knwf` |
 
 `<bucket-base-path>` is `continuum.core.worker.storage.bucket-base-path` (environment variable `CONTINUUM_CACHE_BUCKET_BASE_PATH`, default `workflow-data`). `<cache-storage-path>` is `continuum.core.worker.cache-storage-path` (`CONTINUUM_CACHE_STORAGE_PATH`, default `./.continuum-cache/worker/workflow-data`). The api-server keeps its own read cache in another folder (`CONTINUUM_CACHE_DIRECTORY`, default `./.continuum-cache/api-server/workflow-data`). Never point the two at the same folder: the api-server could serve a file the worker is still writing, and each side's cleanup would delete the other's files.
 
-For example, node `2` of a run with workflow id `3f2c9a1e-…` writes its `data` port to `workflow-data/3f2c9a1e-…/2/output.data.parquet`, and the run record points to `{remote}3f2c9a1e-…/2/output.data.parquet`.
+For example, node `2` of a run with workflow id `3f2c9a1e-…` writes its `data` port to `workflow-data/3f2c9a1e-…/2/20261203T142501123Z-6f1c2a3b-…/output.data.parquet`, and the run record points to `{remote}3f2c9a1e-…/2/20261203T142501123Z-6f1c2a3b-…/output.data.parquet`. All output ports of one execution share its folder.
 
-The location depends only on the workflow id, the node id and the port, so:
+Each execution has its own folder, so:
 
-- **A retried node attempt writes to the same file** and replaces the earlier one, instead of leaving a second copy.
-- **A node inside a [loop](./loops.md) writes to the same file every iteration**, so the stored output is the one of the last iteration.
+- **A retry never overwrites an earlier attempt.** The retried attempt writes into a new folder. The run record points to the folder of the attempt that succeeded. A failed attempt that uploaded nothing leaves no object behind.
+- **Each [loop](./loops.md) iteration keeps its own copy.** A node inside a loop writes a new folder every iteration. The run record and the downstream nodes get the output of the last iteration, and the outputs of the earlier iterations stay in object storage.
+- **Nothing in object storage is deleted.** The platform keeps every execution's outputs, so the full history of a run stays in the bucket (the platform does not offer a view of earlier attempts yet). Storage therefore grows with every attempt and every iteration. If you do not need old copies, you can set a lifecycle rule on the bucket; the platform does not set one for you. The worker only deletes its local scratch folder once the attempt is over (and the node and run folders once they are empty).
 - **Downstream nodes read the reference they are given**, never a recomputed path. The [orchestration service](./orchestration-service.md) passes the `{remote}…` reference along unchanged.
 
 The worker refuses to run a node whose workflow id or node id could leave its folder (a path separator, `.` or `..`, a control character, or a node id outside the [node id rule](./api-request-rules.md#node-ids)). That node fails at once, without retries, before any file or object-storage access.
@@ -84,7 +88,7 @@ GET /api/v1/data/{workflowId}/nodes/{nodeId}/outputs/{outputId}?page=0&pageSize=
 x-continuum-user-id: alice
 ```
 
-The three path ids are the parts of the stored reference `{remote}<workflowId>/<nodeId>/output.<outputId>.parquet`. The answer is one page of rows (`data`, `currentPage`, `currentPageSize`, `totalPages`, `totalElements`, `hasNext`, `hasPrevious`). On the first read, the API server downloads the Parquet file into its own cache and then reads pages from it.
+The URL names the run, the node and the port, but not the execution folder. The API server finds the file through the reference stored in the run record (`nodeToOutputMap[nodeId][outputId].data`), so you never need to know the folder name. References written by earlier 0.0.23 builds, without an execution folder (`{remote}<workflowId>/<nodeId>/output.<outputId>.parquet`), are still read. The answer is one page of rows (`data`, `currentPage`, `currentPageSize`, `totalPages`, `totalElements`, `hasNext`, `hasPrevious`). On the first read, the API server downloads the Parquet file into its own cache and then reads pages from it.
 
 | Parameter | Rule |
 |-----------|------|
@@ -99,7 +103,7 @@ The three path ids are the parts of the stored reference `{remote}<workflowId>/<
 | 200 | One page of rows. |
 | 400 | An id breaks the rules above, `page` is negative or `pageSize` is out of range (`application/problem+json`). |
 | 404 `Workflow run not found` | The caller does not own a run with this workflow id. Unknown runs and other users' runs give the same answer, so the endpoint does not reveal which runs exist. |
-| 404 `Node output not found` | The run is yours, but nothing is stored for this node and port under its workflow id. The workbench then shows **Output not available**. |
+| 404 `Node output not found` | The run is yours, but its record holds no usable reference for this node and port, or nothing is stored at that reference. The workbench then shows **Output not available**. |
 
 :::note[Development and test stacks: outputs of older builds]
 Before this change, workers stored outputs under Temporal's internal run id instead of the workflow id. That covers runs made with platform 0.0.22, with earlier 0.0.23 snapshot builds, and by any worker not yet rebuilt against the 0.0.23 starter. Those outputs are not looked up any more: their previews answer 404 and the workbench shows **Output not available**, while the run and its record stay readable. Nothing is migrated, because the platform has no production deployment yet; this only affects development and test stacks. The old folders stay in object storage as unreferenced data and can be deleted. Rebuild every worker against platform 0.0.23 so that new runs are stored under the workflow id (see [Upgrading to 0.0.23](../deployment/helm-charts.md#upgrade)).
