@@ -48,7 +48,7 @@ flowchart TB
 
 | Piece | Where | Role |
 |-------|-------|------|
-| Model fields | `continuum-commons` | `Node.parentId` and `NodeData.collapsed`; the `Loop` node type and node id constants |
+| Model fields | `continuum-commons` | `Node.parentId`, `NodeData.collapsed`, and optional backend-owned loop runtime counts `NodeData.iterationCount` / `maxIterations`; the `Loop` node type and node id constants |
 | Loop definition | `continuum-commons` | The registered definition of the Loop: properties schema, UI schema, defaults, documentation |
 | Validation rules | `continuum-commons` | Structure rules (membership, parent cycles, no edges to a loop, per-scope cycle check) and the condition contract. Shared by run start and the AI-agent tools |
 | `continuum-loop-condition` | new module | The cel-java implementation of the condition validator and evaluator |
@@ -106,6 +106,7 @@ flowchart TB
 - **Reset.** Between iterations one reset function clears the members' status, outputs and error entries and the inner edges' status, so the next iteration starts clean. Every iteration writes its member outputs into a new [execution folder](./data-format.md#where-node-outputs-are-stored), so earlier iterations' outputs stay in object storage, but the reset means only the last iteration's data is passed downstream and kept in the run record.
 - **Carried variables.** What the members set in one iteration is merged into the next iteration's entry members (those with no incoming edge from inside the loop), outermost loop first. The merge rules and the cases that pin them live in `FlowVariableMerger` and a shared case file that the workbench's `FlowVariables.ts` is tested against.
 - **Progress.** The completed-node count excludes loops and the published percentage never goes down: a loop resets its members, so the raw count can drop.
+- **Structured loop counts.** The loop's `NodeData.iterationCount` is the one-based current iteration while running and the most recently entered iteration when terminal; it is `0` if no iteration began. `NodeData.maxIterations` is the effective limit and is populated only after settings validate. These backend-owned values are included in live `WorkflowUpdate.workflow` data and persisted run snapshots; a client-supplied value is cleared before the first update. When an enclosing loop restarts, descendant loop counts are cleared with their runtime state. The human-readable `nodeProgress.message` remains explanatory text and is not parsed to derive counts.
 - **History guard.** Each member run costs about 10 history events and each check 1. The loop fails with an explicit message when the history passes 40,000 events (Temporal's hard limit is 51,200), whatever `onLimit` says.
 
 ### A run with a failed node or loop is `FAILED`

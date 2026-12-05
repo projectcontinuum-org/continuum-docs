@@ -149,11 +149,16 @@ Every node also exports default flow variables (see [Flow variables](../architec
 
 ## Progress, status and failures
 
-While a loop runs, its status is `BUSY` and its progress message reads `Iteration k of max`. It ends with one of:
+While a loop runs, its status is `BUSY` and its progress message reads `Iteration k of max`. The loop's node data also
+provides backend-owned `iterationCount` and `maxIterations` values: the count is one-based while running and remains
+the most recently entered iteration after the loop ends (or `0` if it never entered one); the maximum is the effective
+limit, present only after the loop settings have been validated. These structured values are included in live workflow
+updates and stored run snapshots. The progress message is human-readable detail, not the source of the counts. It ends
+with one of:
 
 | Status | When | Message |
 |--------|------|---------|
-| `SUCCESS` | The condition became false | "Finished after k iterations", or "Condition was false before the first iteration" (members `SKIPPED`) |
+| `SUCCESS` | The condition became false | "Finished after k iterations" (singular "iteration" when k is 1), or "Condition was false before the first iteration" (members `SKIPPED`) |
 | `WARNING` | The limit was reached with `stop-with-warning`; a non-boolean result with `treat-as-false`; or the loop has nothing to run | e.g. "Condition returned string in iteration 2; treated as false." |
 | `FAILED` | See below | The message names the loop and, where it applies, the iteration |
 | `SKIPPED` | No member could run in the first iteration, or an edge into the loop is broken | "No node inside the loop could run in iteration 1" |
@@ -264,7 +269,11 @@ The six MCP tools that AI agents use to build workflows keep their names and par
 
 ## What a run looks like
 
-A run's snapshot shows the loop's `data.status`, `data.nodeProgress.message`, a display-only `$variable` output (the variables carried into its last iteration) and, when it failed, its `$error` text. Progress counts only the real nodes, never the loop, and never goes down even though a loop resets its members between iterations.
+A run's snapshot shows the loop's `data.status`, `data.iterationCount`, `data.maxIterations` when a valid effective limit
+was established, `data.nodeProgress.message`, a display-only `$variable` output (the variables carried into its last
+iteration) and, when it failed, its `$error` text. The workbench uses the structured iteration fields for the count
+label; it does not parse the progress message to recover counts. Progress counts only the real nodes, never the loop,
+and never goes down even though a loop resets its members between iterations.
 
 In the workbench run viewer, open a run to see the Loop and its members. While it is running, the Loop shows progress such as **Iteration 9 of 40**; when it finishes, the Loop shows its final status and message, for example **Warning — Stopped at the limit of 3 iterations**. Expand a collapsed Loop to inspect its members. Member and nested-Loop statuses show the final iteration's results; double-click a node with available outputs to open **Node Outputs**, where **Outputs** and **Flow Variables** are shown on separate tabs.
 
