@@ -31,3 +31,19 @@ The **KNIME Workflow Executor** node copies the `.knwf` it ran to the worker's r
 - A relative results location (for example `KNIME_RESULTS_OUTPUT=results`) is resolved against the worker's working directory.
 - A results folder that would end up outside the results location fails the node without a retry.
 - KNIME's temporary working folder for an execution is `<tmpdir>/knime_workspace_<executionFolder>`. It is deleted after the execution, whether it succeeded or failed.
+
+## Scheduled workflows
+
+The KNIME scheduler turns a KNIME schedule into a platform schedule whose workflow has a single **KNIME Workflow Executor** node. That workflow is a normal Continuum workflow: it carries the [format `version`](../architecture/api-request-rules.md#workflow-format-version) (the newest supported one) and no `id`, and its one node has the fixed id **`knime_executor`**. The KNIME workflow itself is identified by the location in the node's `workflowLocation` property, not by the node id.
+
+The node id is fixed because the platform only accepts node ids of 1 to 64 letters, digits or underscores (see [node ids](../architecture/api-request-rules.md#node-ids)), and the KNIME workflow's UUID contains dashes. As the node id is part of the results path, a scheduled run keeps its result in:
+
+```text
+<results location>/<workflowId>/knime_executor/<executionFolder>/<file>.knwf
+```
+
+Here `<workflowId>` is the id of the scheduled run (`<scheduleId>-<scheduled start time>`). Read the result from the node's `destinationPath` output rather than building this path.
+
+:::warning[Old KNIME schedules stop working]
+Schedules created before `continuum-feature-knime` 0.0.4 hold a workflow without `version` and with the UUID as node id. They cannot be used any more: delete them and create them again. See [Upgrading to 0.0.23](../deployment/helm-charts.md#upgrade).
+:::

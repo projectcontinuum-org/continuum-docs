@@ -7,7 +7,7 @@ sidebar_position: 7
 
 <Lead>
 
-What the platform accepts from a client: the ids that address a run, the rule every node id follows, and the checks the API server and the credentials server apply to a JSON request body before they store anything. Read this when you write workflows by hand, generate them from a script or an AI agent, or build a client against the REST API.
+What the platform accepts from a client: the ids that address a run, the format version every workflow carries, the rule every node id follows, and the checks the API server and the credentials server apply to a JSON request body before they store anything. Read this when you write workflows by hand, generate them from a script or an AI agent, or build a client against the REST API.
 
 </Lead>
 
@@ -29,6 +29,42 @@ Every run has one id, its **workflow id**. Starting a workflow (`POST /api/v1/wo
 Temporal also gives each execution an internal *run id*. The platform does not use it anywhere: not in the API, not in the run record, not in the status events and not in the storage paths.
 
 An ad-hoc run gets a random UUID as its workflow id. A run started by a schedule gets `<scheduleId>-<scheduled start time in RFC 3339 UTC>`, for example `8cb9f94b-84f3-44b3-8e38-3e477d5578c4-2026-12-01T16:03:43Z`. That id contains `:`, and the node output endpoint accepts it.
+
+The workflow you send has **no id of its own**. A workflow (the body of `POST /api/v1/workflow`, the content of a `.cwf` file) used to carry an `id` that the workbench computed from the file path, but nothing read it: the server always assigns the run id and the schedule id itself. The field is gone from the model, the API and new `.cwf` files. If you maintain workflow files by hand, delete the `"id"` at the top level of the file (the `id` of each node and edge stays).
+
+## Workflow format version
+
+Every workflow carries a **`version`**: an integer that says which layout the workflow has, that is, what a `.cwf` file and the request body look like. It is not an edit counter. It changes only when the platform changes the workflow layout, so a server can tell a workflow written for a layout it does not know from one it can run, instead of misreading it.
+
+```json
+{
+  "version": 1,
+  "name": "examples/text-cleanup.cwf",
+  "active": true,
+  "nodes": [],
+  "edges": []
+}
+```
+
+| | |
+|---|---|
+| Required | Yes, with no default. A body without `version` is a **400** ("Failed to read request"). |
+| JSON type | Strictly a JSON integer token fitting a signed 32-bit integer. Decimal or exponent numbers (including `1.0` and `1e0`), strings, booleans, `null`, arrays, objects and overflow values are rejected with **400**; the error says that `version` must be a JSON integer. |
+| Supported range | `1` to `1` today (both ends included). Zero and negative values are never valid. |
+| Written by | The workbench (on every save and for every new file), the MCP workflow builder and the KNIME scheduler write the newest supported version. |
+
+**Where it is checked.** The same check runs on `POST /api/v1/workflow` (start), `POST /api/v1/workflow/validate` and `POST /api/v1/workflow/schedule` (create a schedule), before anything is saved or started.
+
+| Where | Result for an unsupported version |
+|-------|-----------------------------------|
+| Start and create a schedule | **400** `application/problem+json`, title "Invalid workflow", with the message below in `errors`. Nothing is saved and nothing is started. |
+| `POST /api/v1/workflow/validate` | 200 with `valid: false` and the same message. |
+
+The message reads: *The workflow format version 2 is not supported. This server accepts version 1: set "version" to a supported value in the workflow.* When the range is wider than one version it reads "versions 1 to 3".
+
+The strict-type message reads: *The workflow "version" must be a JSON integer (a whole number such as 1 that fits in 32 bits). A decimal number (even 1.0 or 1e0), a string, a boolean, null, an array or an object is refused.* A missing `version` remains the separate "Failed to read request" error.
+
+**In the workbench.** A `.cwf` file whose `version` is a number outside the supported range, or is not a whole number (for example `"1"` or `1.5`), is **not opened**. The editor shows an error with the file name, the version it found and the range it supports, leaves the file untouched and refuses to save over it. A file with no `version` still opens and gets the newest supported version with the next save. A supported version is kept as it is when you save.
 
 ## Node ids
 

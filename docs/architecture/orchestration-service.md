@@ -61,7 +61,7 @@ The API server, workers and orchestrator never call each other to execute nodes.
 
 ## From graph to Temporal workflow
 
-When the API server starts a `ContinuumWorkflow` with the workflow model (`ContinuumWorkflowModel`: nodes, edges, node properties), the orchestrator interprets it in four phases.
+When the API server starts a `ContinuumWorkflow` with the workflow model (`ContinuumWorkflowModel`: format `version`, name, nodes, edges, node properties; the API server has already checked that the [version](./api-request-rules.md#workflow-format-version) is supported), the orchestrator interprets it in four phases.
 
 ```mermaid
 flowchart TB

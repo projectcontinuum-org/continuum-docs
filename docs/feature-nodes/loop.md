@@ -196,10 +196,12 @@ A workflow is the same JSON as before (see [Orchestration Service](../architectu
 | `parentId` | a member | The id of the **innermost** loop the node is inside. The member's `position` is then relative to that loop, as in React Flow. |
 | `data.collapsed` | the loop node | Editor state: whether the loop box is shown collapsed. It does not change how the loop runs. |
 
-Both new fields are omitted when unset, so a workflow without loops serializes exactly as before, and unknown properties of a node (editor-only React Flow fields such as `extent`, `style` or `zIndex`) are ignored instead of rejected. A trimmed example, with the loop `L` holding the node `fetch`:
+Both new fields are omitted when unset, so a workflow without loops serializes exactly as before, and unknown properties of a node (editor-only React Flow fields such as `extent`, `style` or `zIndex`) are ignored instead of rejected. Every workflow also carries the required [format `version`](../architecture/api-request-rules.md#workflow-format-version). A trimmed example, with the loop `L` holding the node `fetch`:
 
 ```json
 {
+  "version": 1,
+  "name": "examples/paged-fetch.cwf",
   "nodes": [
     {
       "id": "L",
