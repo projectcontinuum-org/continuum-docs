@@ -79,6 +79,8 @@ The worker refuses to run a node whose workflow id or node id could leave its fo
 
 A run started by a schedule gets the workflow id `<scheduleId>-<start time>`, where the start time is the scheduled time in RFC 3339 UTC, for example `8cb9f94b-84f3-44b3-8e38-3e477d5578c4-2026-12-01T16:03:43Z`. That id contains `:`, and its outputs are stored and read under it like any other run's.
 
+The run record keeps the link to its schedule in `scheduleId` until the schedule is deleted; deleting the schedule clears it. See [Schedules, their workflow and their runs](./api-request-rules.md#schedules-their-workflow-and-their-runs).
+
 ## Reading an output
 
 The workbench previews a node's table through the API server, by the workflow id of the run you have open:

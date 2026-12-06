@@ -7,7 +7,7 @@ sidebar_position: 7
 
 <Lead>
 
-What the platform accepts from a client: the ids that address a run, the format version every workflow carries, the rule every node id follows, and the checks the API server and the credentials server apply to a JSON request body before they store anything. Read this when you write workflows by hand, generate them from a script or an AI agent, or build a client against the REST API.
+What the platform accepts from a client: the ids that address a run, how a schedule is named and how its runs are found, the format version every workflow carries, the rule every node id follows, and the checks the API server and the credentials server apply to a JSON request body before they store anything. Read this when you write workflows by hand, generate them from a script or an AI agent, or build a client against the REST API.
 
 </Lead>
 
@@ -31,6 +31,52 @@ Temporal also gives each execution an internal *run id*. The platform does not u
 An ad-hoc run gets a random UUID as its workflow id. A run started by a schedule gets `<scheduleId>-<scheduled start time in RFC 3339 UTC>`, for example `8cb9f94b-84f3-44b3-8e38-3e477d5578c4-2026-12-01T16:03:43Z`. That id contains `:`, and the node output endpoint accepts it.
 
 The workflow you send has **no id of its own**. A workflow (the body of `POST /api/v1/workflow`, the content of a `.cwf` file) used to carry an `id` that the workbench computed from the file path, but nothing read it: the server always assigns the run id and the schedule id itself. The field is gone from the model, the API and new `.cwf` files. If you maintain workflow files by hand, delete the `"id"` at the top level of the file (the `id` of each node and edge stays).
+
+## Schedules, their workflow and their runs
+
+A schedule (`POST /api/v1/workflow/schedule`) has two names that do different jobs:
+
+| Field | What it is |
+|-------|------------|
+| `name` | A **free label** your client chooses, such as `nightly`. It is unique per owner by convention only: the platform does not enforce it, does not parse it and puts no format on it. `GET /api/v1/workflow/schedule?name=` is an exact match on this label. |
+| `continuumWorkflowModel.name` | The **workflow** the schedule runs: its real path, for example `examples/text-cleanup.cwf`. It is checked like the `name` of a workflow you start, so a path that is valid for a start is valid here. |
+
+There is no naming convention for the schedule `name`. In particular the label does not have to contain the workflow path, and nothing may be read out of it. To find the schedules of a workflow, list the schedules and compare `continuumWorkflowModel.name`; there is no server-side filter by workflow.
+
+```json
+{
+  "name": "nightly",
+  "cronExpression": "0 2 * * *",
+  "timeZone": "Europe/Berlin",
+  "continuumWorkflowModel": {
+    "version": 1,
+    "name": "examples/text-cleanup.cwf",
+    "active": true,
+    "nodes": [],
+    "edges": []
+  }
+}
+```
+
+**What a scheduled run carries.** Every run the schedule starts has the workflow's name as its `workflowUri`, the same value a run you start by hand from that workflow has, so manual and scheduled runs of one workflow belong together. It also has `scheduleId`, the id of the schedule. The run list returns both.
+
+**Listing a schedule's runs.** `GET /api/v1/workflow-runs` takes an RSQL `filter`. `scheduleId` is a UUID, so these forms work:
+
+| You want | Filter |
+|----------|--------|
+| The runs of one schedule | `scheduleId==<uuid>` |
+| Every scheduled run | `scheduleId=isnotnull=true` |
+| Runs started directly (and runs of deleted schedules, see below) | `scheduleId=isnull=true` |
+
+Combine them with the usual clauses using `;` (and), for example the runs of one schedule of one workflow: `workflowUri=="examples/text-cleanup.cwf";scheduleId=="8cb9f94b-84f3-44b3-8e38-3e477d5578c4"`. The UUID may be quoted or not. Do not write `scheduleId==null` (or `!=null`): `null` is not a UUID, so the server answers **400**. Use `=isnull=true` and `=isnotnull=true`.
+
+**Deleting a schedule detaches its runs.** When a schedule is deleted (`DELETE /api/v1/workflow/schedule/{scheduleId}`), the runs it already started stay in the history, but their `scheduleId` is cleared. From then on they match `scheduleId=isnull=true` together with the runs started directly, and no filter on the deleted schedule's id selects them. The run record does not remember the schedule's label, so the platform cannot tell these runs from manual ones afterwards.
+
+**In the workbench.** The Schedule dialog stores the label you type as `name` and the open workflow's path as `continuumWorkflowModel.name`. (The workbench accepts only letters and digits in the label; the platform itself has no such limit.) The **Workflow Runs** tree shows one node per workflow, with one group under it for each schedule that runs the workflow, captioned with the schedule's label and sorted by label, followed by the group **(manual / deleted schedules)** for runs without a schedule link. A group that has no runs in the selected time range is not shown, and each group pages its own runs ("Load more…"). If the schedule list cannot be loaded, the tree still shows the runs without a schedule and one **(scheduled runs)** group with all scheduled runs, so no run is hidden; only the labels are lost.
+
+:::warning[Runs stored under the old schedule name]
+Earlier workbench builds stored `<workflow path>/<label>.schedule` as the schedule's `name` **and** as its workflow name, so those schedules' runs carry that string as `workflowUri`. Nothing recognises that form any more and nothing is migrated: such schedules are not listed under their workflow, and their old runs appear as a workflow of their own. See [Helm charts: upgrading](../deployment/helm-charts.md#upgrade).
+:::
 
 ## Workflow format version
 

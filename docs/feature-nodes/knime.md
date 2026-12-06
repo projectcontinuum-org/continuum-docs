@@ -44,6 +44,8 @@ The node id is fixed because the platform only accepts node ids of 1 to 64 lette
 
 Here `<workflowId>` is the id of the scheduled run (`<scheduleId>-<scheduled start time>`). Read the result from the node's `destinationPath` output rather than building this path.
 
+**Runs in the Workflow Runs tree.** The scheduler sends the KNIME schedule's name both as the platform schedule's `name` and as the name of its workflow. The runs it starts carry the schedule's id, so the **Workflow Runs** tree shows them in a group captioned with that schedule's name (under a workflow of the same name), not under **(manual / deleted schedules)**. If you delete the schedule, its earlier runs move to **(manual / deleted schedules)**. See [Schedules, their workflow and their runs](../architecture/api-request-rules.md#schedules-their-workflow-and-their-runs).
+
 :::warning[Old KNIME schedules stop working]
 Schedules created before `continuum-feature-knime` 0.0.4 hold a workflow without `version` and with the UUID as node id. They cannot be used any more: delete them and create them again. See [Upgrading to 0.0.23](../deployment/helm-charts.md#upgrade).
 :::
