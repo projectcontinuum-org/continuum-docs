@@ -17,11 +17,12 @@ sidebar_position: 2
   <Badge color="amber">Kafka status publisher</Badge>
 </Badges>
 
-It is a standalone Spring Boot service (image `projectcontinuum/continuum-orchestration-service`) that registers two things with Temporal:
+It is a standalone Spring Boot service (image `projectcontinuum/continuum-orchestration-service`) that registers three things with Temporal:
 
 | Component | Task queue | Role |
 |-----------|------------|------|
 | `ContinuumWorkflow` | `WORKFLOW_TASK_QUEUE` | The workflow implementation — interprets the graph and drives the execution loop |
+| `PartialWorkflow` | `WORKFLOW_TASK_QUEUE` | A second workflow type for [partial runs](./partial-runs.md): the same execution loop, limited to a target node and the ancestors it needs |
 | `InitializeActivity` | `ACTIVITY_TASK_QUEUE_INITIALIZE` | Resolves which worker task queue runs each node type, via the API server's node registry |
 
 :::info[It never runs node logic]
@@ -129,6 +130,10 @@ When any node (or [loop](../feature-nodes/loop.md)) fails, the run's final statu
 ## Loops
 
 A graph can contain **loops**: boxes that repeat their member nodes while a CEL condition over flow variables holds. A loop has no worker and no activity; the orchestrator runs it inside the same workflow, between the "find ready nodes" and "record" steps above: it resets the members between iterations, evaluates the condition, and releases the edges that leave the loop only when it has finished. Progress counts only real nodes. See [Loops: how they run](./loops.md) for the design and [Loop](../feature-nodes/loop.md) for the user guide.
+
+## Partial runs
+
+Besides `ContinuumWorkflow`, the worker registers a second workflow type, `PartialWorkflow`, that runs only a target node and the ancestors it needs. Nodes that are not part of such a run get the status `NOT_REQUESTED`: they are never scheduled and count as done in the progress. Both types share one run lifecycle. Reused outputs keep references to the run that produced them; the API can follow those references through the partial-run id when the caller owns both runs, or you can read them directly with the producer's id. See [Partial runs](./partial-runs.md) and [Reading the outputs of a partial run](./partial-runs.md#reading-the-outputs-of-a-partial-run).
 
 ## Live status
 

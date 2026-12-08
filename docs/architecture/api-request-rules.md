@@ -18,13 +18,15 @@ What the platform accepts from a client: the ids that address a run, how a sched
 
 ## One id per run: the workflow id
 
-Every run has one id, its **workflow id**. Starting a workflow (`POST /api/v1/workflow`) returns it, and you use it for everything else about that run:
+Every run has one id, its **workflow id**. Starting a workflow (`POST /api/v1/workflow` or `POST /api/v1/workflow/partial`) returns it, and you use it for everything else about that run:
 
 | What | Endpoint |
 |------|----------|
 | Run record and history | `GET /api/v1/workflow-runs/{workflowId}` |
 | Cancel, terminate | `POST /api/v1/workflow/{workflowId}/cancel`, `/terminate` |
 | Node output preview | `GET /api/v1/data/{workflowId}/nodes/{nodeId}/outputs/{outputId}` (see [Data Format](./data-format.md#reading-an-output)) |
+
+For a cached output that a [partial run](./partial-runs.md) reused or preserved for an unrelated node, you can read it with either the partial run's workflow id or the id of the run that produced the file. A read through the partial-run id is allowed only when the caller owns both runs; the partial run's record keeps the producer's reference ([details](./partial-runs.md#reading-the-outputs-of-a-partial-run)).
 
 Temporal also gives each execution an internal *run id*. The platform does not use it anywhere: not in the API, not in the run record, not in the status events and not in the storage paths.
 
@@ -171,7 +173,7 @@ The answer is a **400** `application/problem+json` titled "Invalid request body"
 
 | Service | Endpoints | Body of the 400 |
 |---------|-----------|-----------------|
-| API server | `POST /api/v1/workflow`, `/workflow/validate`, `/workflow/schedule`, `/node-explorer/nodes/task-queues` | `detail`, `pointer`, one entry in `errors`, empty `warnings` (the same shape as a rejected workflow, so a client that lists `errors` shows it) |
+| API server | `POST /api/v1/workflow`, `/workflow/partial`, `/workflow/validate`, `/workflow/schedule`, `/node-explorer/nodes/task-queues` | `detail`, `pointer`, one entry in `errors`, empty `warnings` (the same shape as a rejected workflow, so a client that lists `errors` shows it) |
 | Credentials server | `POST /api/v1/credentials`, `PUT /api/v1/credentials/{name}`, `POST /api/v1/credential-types` | `detail`, `pointer` and the deprecated `error` (same text as `detail`). The value is never echoed, because it may be a secret. |
 
 Tabs, line breaks and other characters are not affected by this check.
@@ -192,10 +194,11 @@ Send JSON as UTF-8 and you never meet these cases.
 
 ### Malformed bodies
 
-Invalid JSON, or JSON of the wrong shape, keeps its **400** "Bad Request" with the detail "Failed to read request". On the four API server endpoints above it now also carries one `errors` entry with that detail and an empty `warnings`, so every refused body there has the same shape.
+Invalid JSON, or JSON of the wrong shape, keeps its **400** "Bad Request" with the detail "Failed to read request". On the API server endpoints above it now also carries one `errors` entry with that detail and an empty `warnings`, so every refused body there has the same shape.
 
 ## Related
 
+- [Partial runs](./partial-runs.md): `POST /api/v1/workflow/partial` and its request rules
 - [Data Format](./data-format.md): where node outputs are stored and how to read them
 - [Flow variables](./flow-variables.md): default variable names built from the node id
 - [Loop](../feature-nodes/loop.md#loops-in-the-workflow-json): node ids and `parentId` in the workflow JSON

@@ -49,7 +49,7 @@ flowchart LR
 
 ## Where node outputs are stored
 
-Every file of a run lives under the run's **workflow id**: the id that `POST /api/v1/workflow` returns, that the run history (`GET /api/v1/workflow-runs/{workflowId}`) is keyed by, and that cancel and terminate take. You use this one id for a run everywhere, including when you read its outputs.
+Every file a run writes lives under its **workflow id**: the id returned by `POST /api/v1/workflow` or `POST /api/v1/workflow/partial`, used to look up its run history (`GET /api/v1/workflow-runs/{workflowId}`) and to cancel or terminate it. You use this id for a run everywhere, including when you read its outputs. A [partial run](./partial-runs.md) writes files only for the nodes it executes and keeps the references of earlier runs for the outputs it reuses. The output endpoint follows those references through the partial-run id after checking the caller owns both runs; you can also read the output with its producer run id ([details](./partial-runs.md#reading-the-outputs-of-a-partial-run)).
 
 Below the workflow id and the node id, every **execution** of a node gets its own **execution folder**. An execution is one attempt: the first run, each retry, and each iteration of a [loop](./loops.md). The worker names the folder when the attempt starts: `<yyyyMMdd>T<HHmmssSSS>Z-<uuid v4>`. The first part is the attempt's start time in UTC, to the millisecond, and the second part is a random UUID. For example: `20261203T142501123Z-6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b`. Because the time comes first, the folders of one node sort by start time. The name has no `:`, so it is a plain folder name on every file system and in every S3 key. The UUID keeps two attempts that start in the same millisecond apart.
 
@@ -90,7 +90,7 @@ GET /api/v1/data/{workflowId}/nodes/{nodeId}/outputs/{outputId}?page=0&pageSize=
 x-continuum-user-id: alice
 ```
 
-The URL names the run, the node and the port, but not the execution folder. The API server finds the file through the reference stored in the run record (`nodeToOutputMap[nodeId][outputId].data`), so you never need to know the folder name. References written by earlier 0.0.23 builds, without an execution folder (`{remote}<workflowId>/<nodeId>/output.<outputId>.parquet`), are still read. The answer is one page of rows (`data`, `currentPage`, `currentPageSize`, `totalPages`, `totalElements`, `hasNext`, `hasPrevious`). On the first read, the API server downloads the Parquet file into its own cache and then reads pages from it.
+The URL names the run, the node and the port, but not the execution folder. The API server finds the file through the reference stored in the run record (`nodeToOutputMap[nodeId][outputId].data`), so you never need to know the folder name. The reference must include the execution folder (`{remote}<producerWorkflowId>/<nodeId>/<executionFolder>/output.<outputId>.parquet`); a malformed or older reference without that folder is not found. The answer is one page of rows (`data`, `currentPage`, `currentPageSize`, `totalPages`, `totalElements`, `hasNext`, `hasPrevious`). On the first read, the API server downloads the Parquet file into its own cache and then reads pages from it.
 
 | Parameter | Rule |
 |-----------|------|
@@ -105,7 +105,7 @@ The URL names the run, the node and the port, but not the execution folder. The 
 | 200 | One page of rows. |
 | 400 | An id breaks the rules above, `page` is negative or `pageSize` is out of range (`application/problem+json`). |
 | 404 `Workflow run not found` | The caller does not own a run with this workflow id. Unknown runs and other users' runs give the same answer, so the endpoint does not reveal which runs exist. |
-| 404 `Node output not found` | The run is yours, but its record holds no usable reference for this node and port, or nothing is stored at that reference. The workbench then shows **Output not available**. |
+| 404 `Node output not found` | The run is yours, but its record holds no usable reference for this node and port, the producer of a partial-run reference is missing or not yours, or nothing is stored at that reference. The workbench then shows **Output not available**. A [partial run](./partial-runs.md#reading-the-outputs-of-a-partial-run) follows a reused node's producer reference only after verifying that the caller owns the producing run; ordinary runs do not follow references into another run. |
 
 :::note[Development and test stacks: outputs of older builds]
 Before this change, workers stored outputs under Temporal's internal run id instead of the workflow id. That covers runs made with platform 0.0.22, with earlier 0.0.23 snapshot builds, and by any worker not yet rebuilt against the 0.0.23 starter. Those outputs are not looked up any more: their previews answer 404 and the workbench shows **Output not available**, while the run and its record stay readable. Nothing is migrated, because the platform has no production deployment yet; this only affects development and test stacks. The old folders stay in object storage as unreferenced data and can be deleted. Rebuild every worker against platform 0.0.23 so that new runs are stored under the workflow id (see [Upgrading to 0.0.23](../deployment/helm-charts.md#upgrade)).
