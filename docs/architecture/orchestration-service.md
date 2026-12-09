@@ -22,7 +22,7 @@ It is a standalone Spring Boot service (image `projectcontinuum/continuum-orches
 | Component | Task queue | Role |
 |-----------|------------|------|
 | `ContinuumWorkflow` | `WORKFLOW_TASK_QUEUE` | The workflow implementation — interprets the graph and drives the execution loop |
-| `PartialWorkflow` | `WORKFLOW_TASK_QUEUE` | A second workflow type for [partial runs](./partial-runs.md): the same execution loop, limited to a target node and the ancestors it needs |
+| `IPartialWorkflow` (`PartialWorkflow` implementation) | `WORKFLOW_TASK_QUEUE` | Partial runs: the same execution loop, limited to a target node and the ancestors it needs |
 | `InitializeActivity` | `ACTIVITY_TASK_QUEUE_INITIALIZE` | Resolves which worker task queue runs each node type, via the API server's node registry |
 
 :::info[It never runs node logic]
@@ -133,7 +133,41 @@ A graph can contain **loops**: boxes that repeat their member nodes while a CEL 
 
 ## Partial runs
 
-Besides `ContinuumWorkflow`, the worker registers a second workflow type, `PartialWorkflow`, that runs only a target node and the ancestors it needs. Nodes that are not part of such a run get the status `NOT_REQUESTED`: they are never scheduled and count as done in the progress. Both types share one run lifecycle. Reused outputs keep references to the run that produced them; the API can follow those references through the partial-run id when the caller owns both runs, or you can read them directly with the producer's id. See [Partial runs](./partial-runs.md) and [Reading the outputs of a partial run](./partial-runs.md#reading-the-outputs-of-a-partial-run).
+Besides `IContinuumWorkflow`, the worker registers `IPartialWorkflow` (implemented by the `PartialWorkflow` class), which runs only a target node and the ancestors it needs. Nodes that are not part of such a run get the status `NOT_REQUESTED`: they are never scheduled and count as done in the progress. Both interfaces share one run lifecycle. Reused outputs keep references to the run that produced them; the API can follow those references through the partial-run id when the caller owns both runs, or you can read them directly with the producer's id. See [Partial runs](./partial-runs.md) and [Reading the outputs of a partial run](./partial-runs.md#reading-the-outputs-of-a-partial-run).
+
+## Checking a node against the registry
+
+Two read-only API server endpoints let a client (the workflow editor uses both) compare a workflow with the node registry. Neither is user-scoped and neither changes anything.
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /api/v1/node-explorer/nodes/{nodeId}` | Returns the complete registered definition of one node by its exact id: property defaults, JSON Schema, UI schema, ports and display metadata. It does not depend on whether the node is currently live, so a node whose worker is restarting can still be read. `404` when no definition is registered for that id. |
+| `POST /api/v1/node-explorer/nodes/availability` | Reports, for many node ids in one call, whether each node is currently live. |
+
+The availability request is an object with a `nodeIds` array. It takes at most 500 ids, each non-blank and at most 500 characters; duplicates are answered once. Anything else is a `400`.
+
+```json
+{ "nodeIds": ["org.example.TextNormalizerNodeModel", "org.example.StoppedWorkerNodeModel"] }
+```
+
+```json
+{
+  "nodes": [
+    { "nodeId": "org.example.TextNormalizerNodeModel", "status": "LIVE" },
+    { "nodeId": "org.example.StoppedWorkerNodeModel", "status": "EXPIRED" }
+  ]
+}
+```
+
+| `status` | Meaning |
+|----------|---------|
+| `LIVE` | Registered, and its worker announced it recently enough that the node palette lists it. |
+| `EXPIRED` | Registered, but the worker has not announced it within its time to live (the worker stopped or is restarting). |
+| `UNKNOWN` | No registration exists for this id. |
+
+The answer is not cached, so a node that registers again is `LIVE` on the next call.
+
+This matters for runs because the [initialize step](#from-graph-to-temporal-workflow) looks up the task queue of every node type in the registry. A node type that is not registered at all keeps that activity retrying (up to 500 attempts), so such a run is accepted and then hangs instead of failing. The workflow editor therefore refuses to start those runs; see [Not-live nodes in the editor](../getting-started/run-part-of-a-workflow.md#nodes-that-are-not-live).
 
 ## Live status
 

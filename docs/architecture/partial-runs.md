@@ -16,6 +16,8 @@ A partial run executes only what one **target** node needs and reuses the output
   <Badge color="pink">REST API + Temporal workflow</Badge>
 </Badges>
 
+To run part of a workflow from the editor without calling the API yourself, see [Run part of a workflow in the editor](../getting-started/run-part-of-a-workflow.md). The editor keeps the outputs of its own earlier runs in memory and sends them as `nodeToOutputsMap`.
+
 ## Starting a partial run
 
 `POST /api/v1/workflow/partial` starts one run. The body has three fields:
@@ -24,28 +26,30 @@ A partial run executes only what one **target** node needs and reuses the output
 |-------|----------|---------|
 | `workflow` | yes | The whole workflow (the content of a `.cwf` file), exactly as for `POST /api/v1/workflow`. |
 | `targetNodeId` | yes | Id of the node whose result you want. |
-| `nodeToOutputsMap` | no | Outputs to reuse: node id → output port id → output. Take it from the `nodeToOutputMap` of an earlier run (`GET /api/v1/workflow-runs/{workflowId}`). Every ancestor unit of the target must already have a reusable cached result, including every required source port along the dependency paths to the target. A node entry with no output ports, or one containing only failed/error outputs, does not satisfy this requirement. Empty or omitted is accepted only when the target has no required ancestor units outside its enclosing loop. |
+| `nodeToOutputsMap` | no | Outputs to reuse: node id → output port id → output. Take it from the `nodeToOutputMap` of an earlier run (`GET /api/v1/workflow-runs/{workflowId}`). An ancestor with a reusable cached result that carries the source ports a running node reads is reused; any other ancestor runs in the same run. A node entry with no output ports, or one containing only failed/error outputs, is invalid. A cached node is only accepted when every node it reads from is cached too (see Validation). Empty or omitted is accepted: all ancestors then run with the target. |
 
-The response is `200` with the new run's workflow id and a list of `warnings`, like a normal start. The run is recorded like any other run, owned by the caller, with `workflowType` `PartialWorkflow` (a run started with `POST /api/v1/workflow` reports `IContinuumWorkflow`). Status, cancel and terminate work with its workflow id as for any run. The output preview follows reused outputs through the partial-run id after checking that the caller owns both the partial run and the producing run (see [Reading the outputs of a partial run](#reading-the-outputs-of-a-partial-run)). Every call starts a new run.
+The response is `200` with the new run's workflow id and a list of `warnings`, like a normal start. The run is recorded like any other run, owned by the caller, with `workflowType` `IPartialWorkflow` (a run started with `POST /api/v1/workflow` reports `IContinuumWorkflow`). Status, cancel and terminate work with its workflow id as for any run. The output preview follows reused outputs through the partial-run id after checking that the caller owns both the partial run and the producing run (see [Reading the outputs of a partial run](#reading-the-outputs-of-a-partial-run)). Every call starts a new run.
+
+The Temporal type name changed from `PartialWorkflow` in earlier development builds to the interface-derived name `IPartialWorkflow`. The new worker registers no legacy alias, so any earlier partial execution still open under the old type cannot be processed by the new worker; let those runs finish or terminate them before upgrading.
 
 ## What runs, what is reused
 
 | Node | What happens | Status |
 |------|--------------|--------|
 | The target | Runs. | `SUCCESS` / `FAILED` |
-| An ancestor unit of the target with a reusable cached result | Reused; its cached outputs feed descendants (flow variables too). An ancestor loop runs again as a whole. | `SUCCESS` |
-| An ancestor unit without a reusable cached result | The request is rejected before anything is dispatched. | No run |
+| An ancestor unit of the target with a reusable cached result | Reused; its cached outputs feed descendants (flow variables too). An ancestor loop is reused as a whole when it is fully cached (see Loops), otherwise it runs again as a whole. | `SUCCESS` |
+| An ancestor unit without a reusable cached result | Executed in the same run, in dependency order (also when it is cached but lacks a source port a running node reads). | `SUCCESS` |
 | Everything else: nodes downstream of the target and unrelated nodes | Never scheduled. | `NOT_REQUESTED` |
 
 An unrelated node that had a cached output keeps it: the output stays in the run's `nodeToOutputMap`, so a later partial run can take it as a cached output. `NOT_REQUESTED` means "not part of this run", even when the node holds data. These nodes count as done in the progress, so a partial run ends at 100%. If a required node fails, the run ends as an ordinary run does: the node is `FAILED`, the required nodes after it (up to the target) are `SKIPPED`, nodes that were not requested stay `NOT_REQUESTED`, and the run is `FAILED`.
 
 The outputs a partial run reuses, and those it keeps for unrelated nodes, are still the files of the run that produced them. The record holds that earlier reference, not a copy under the partial run. The API follows that reference through the partial-run id only after checking same-owner access to both runs: see [Reading the outputs of a partial run](#reading-the-outputs-of-a-partial-run).
 
-**Example.** Take `A → B → C` and `A → D`, with `A` and `B` cached and `C` as target. Only `C` runs and receives `B`'s cached output. `A` and `B` show `SUCCESS`, and `D` is `NOT_REQUESTED`. If either `A` or `B` has no reusable result, the request is rejected; the partial run never fills a missing ancestor by executing it.
+**Example.** Take `A → B → C` and `A → D`, with `A` and `B` cached and `C` as target. Only `C` runs and receives `B`'s cached output. `A` and `B` show `SUCCESS`, and `D` is `NOT_REQUESTED`. If `A` has no cached result, `B` must not be cached either: `B` was computed from `A`, so the request is rejected (400) instead of reusing `B` on top of an `A` that would run again. Without a cached `B`, `A` simply runs; with an empty cache `A`, `B` and `C` all run.
 
 ### Loops
 
-A loop is treated as one unit. A target inside a loop runs the whole enclosing loop, and a node of a loop cannot be targeted alone. A loop that is an ancestor of the target re-runs completely, and any cached outputs given for its nodes are dropped and replaced. A loop that is not needed never starts. See [Loops: how they run](./loops.md).
+A loop is treated as one unit. A target inside a loop runs the whole enclosing loop, and a node of a loop cannot be targeted alone. A loop that is an ancestor of the target is **reused as a whole** when it is fully cached: every node inside it (nested loops included) has a reusable cached result (an entry for the loop node itself is optional, since a loop without carried variables produces none; a present but failed one stops reuse), and everything the loop reads from is cached on the port it reads and does not run again. The loop and its members then show `SUCCESS`, no iteration runs, and the node after the loop receives the cached outputs. If any of that is missing, the loop re-runs completely and any cached outputs given for its nodes are dropped and replaced (this is not an error). A loop that holds the target always runs. If a node the loop reads from runs again, the loop runs again too. A loop that is not needed never starts. See [Loops: how they run](./loops.md).
 
 ## Reading the outputs of a partial run
 
@@ -86,8 +90,8 @@ The API server checks the request in three stages **before** it writes a run row
    - `targetNodeId` must be a node of the workflow, and every key of `nodeToOutputsMap` must be a node of the workflow.
    - The target must have **no** output. For a target in a loop, no node of that loop may have one.
    - No node **downstream** of the target may have an output. A downstream loop counts as a whole: an output of the loop node or of any member rejects the request.
-   - Every ancestor unit of the target must already have a reusable result, and every required source port along the dependency paths to the target must be present. A node entry with no output ports or one containing only failed/error outputs is not a reusable result. The target's missing ancestors are never executed as a fallback. An ancestor loop counts as cached when the loop node or any member has an output; the loop itself runs again as a whole.
-   - The whole cached set must also be **upstream-closed**: a node with a cached output needs every ancestor cached too. Such a state is what a real run produces, and an output without its ancestors cannot have come from one.
+   - A node entry with no output ports or one containing only failed/error outputs is not a reusable result and is rejected.
+   - **Cached nodes need cached providers.** Every node that has a reusable cached result must read each of its source ports from a node that is cached with a reusable (not failed) result on that port; a missing node, a missing port or a failed port rejects the request and names the cached node and the missing provider(s). The request is rejected as well when such a provider is cached but runs again in the same request: it is a loop the target needs (a required loop that is not fully cached re-runs, so a cached node below it cannot be reused; below a fully cached loop it can), or it must re-run because a node that runs reads another source port of it that is not cached. A cached provider the target does not need does not run and stays valid; cached members inside a required loop that runs are exempt (their outputs are dropped). A loop is judged as a whole: a cached member requires the loop's external inputs to be cached. The target and downstream nodes follow their own rules above. Ancestors with no cache entry and nothing cached below them are fine: they run in the same run, an ancestor loop that is not fully cached runs again as a whole, and an empty map is valid.
 3. **Cached output locations (tenant check).** Every table output must be a location `{remote}<workflowId>/<nodeId>/<executionFolder>/output.<port>.parquet` that belongs to the node and port it is sent for, under a run **owned by the caller**. Flow variables go on the `$variable` port as an object. A failed result (`$error`, or status `FAILED`) is not accepted. A location under another tenant's run and one under a run that does not exist give the identical message, and the id is not echoed, so run ids cannot be probed.
 
 A body with a NUL character, an undecodable body, or a malformed one (for example a missing `workflow` or `targetNodeId`) is also `400`. See [Ids and request rules](./api-request-rules.md#json-request-bodies).
@@ -98,9 +102,9 @@ The same partial rules run again inside the workflow before anything is dispatch
 
 For node authors and integrators:
 
-- `PartialWorkflow` is a second Temporal workflow type on the same task queue as `ContinuumWorkflow`, with the method `runPartial(continuumWorkflow, nodeToOutputsMap, targetNodeId)`.
+- `IPartialWorkflow` is the second Temporal workflow type on the same task queue as `IContinuumWorkflow`, with the method `runPartial(continuumWorkflow, nodeToOutputsMap, targetNodeId)`; the implementation class remains `PartialWorkflow`.
 - Both types delegate to one shared run lifecycle, so the DAG loop, loop handling, retries and failure rules are the same. The query (`getWorkflowSnapshot`) and signals (`updateNodeProgressSignal`, `notifyCancelling`, `notifyTerminating`) have the same names on both types, so anything that addresses a run by workflow id works unchanged.
-- The cached outputs are seeded into the run's output map. The validator requires reusable results for every ancestor unit and each required source port along the dependency paths; node entries with no ports or only failed/error outputs do not qualify. The scheduler reuses cached non-loop ancestors, re-runs required loops fully, and marks other nodes `NOT_REQUESTED`.
+- The cached outputs are seeded into the run's output map. The validator rejects node entries with no ports or only failed/error outputs. The planner reuses cached non-loop ancestors that carry the needed source ports, runs every other required ancestor, reuses a required loop that is fully cached (loop node and every member), re-runs any other required loop fully, and marks other nodes `NOT_REQUESTED`.
 - The graph rules are pure code in `continuum-commons`, so the API server and the worker apply the same validation.
 - Cached outputs are references to Parquet files under the workflow id of the run that produced them (see [Data Format](./data-format.md)). The record of a partial run keeps those references unchanged, so a reused output is read through the run that produced it ([details](#reading-the-outputs-of-a-partial-run)). Deleting that data makes a node that reads it fail like any other node failure. Nothing in the platform decides which cached outputs are still valid after you edit a node; the caller does.
 
