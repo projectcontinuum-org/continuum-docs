@@ -108,6 +108,14 @@ For node authors and integrators:
 - The graph rules are pure code in `continuum-commons`, so the API server and the worker apply the same validation.
 - Cached outputs are references to Parquet files under the workflow id of the run that produced them (see [Data Format](./data-format.md)). The record of a partial run keeps those references unchanged, so a reused output is read through the run that produced it ([details](#reading-the-outputs-of-a-partial-run)). Deleting that data makes a node that reads it fail like any other node failure. Nothing in the platform decides which cached outputs are still valid after you edit a node; the caller does.
 
+### Editor preparation
+
+The workflow editor can start a Play without a previously completed run: it sends reusable results from earlier Plays when available, and the platform runs any required ancestors left out of that cache. The editor keeps the cache in memory and can restore it from the `.cwf` wrapper. After a run settles or a Reset changes the cache, a clean saved workflow automatically persists the cache without marking the document dirty; when there are unsaved workflow edits, the results go out with the user's next save. Before reuse, the editor checks node fingerprints and drops entries whose required upstream results are absent. An upstream loop is reused only when its required results and external inputs are reusable; otherwise the whole loop runs again.
+
+Opening or reloading a workflow renders its saved graph immediately. The editor then refreshes node definitions from the registry in the background, applies successful results to the current graph without marking it modified, and warns if a lookup fails. Run and Play wait for the workflow's definition lookups to finish before starting. Each editor uses one shared `p-queue` with up to four lookup tasks at a time; lookups are deduplicated by node type, and a Run or Play joins an existing lookup instead of making a duplicate request. Start-time lookups take priority over queued background refreshes. A start that encounters a node type added during preparation which was not included in the lookups is refused with “The workflow changed while it was being prepared. Try again.” and can be retried against the updated graph. A per-request timeout starts when the lookup leaves the queue, not while it is waiting.
+
+The editor normalizes a copy of the workflow at the API boundary, supplying required request fields without changing the open document or saved `.cwf` file. The same normalization is used for start, partial-run, validation, schedule and flow-variable requests; the workbench implementation is `WorkflowRequestModel.ts`.
+
 ## Related
 
 - [Orchestration Service](./orchestration-service.md)
