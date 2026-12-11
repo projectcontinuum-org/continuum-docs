@@ -16,7 +16,7 @@ Start from the **`continuum-feature-template`** repository, rename it, replace i
 <Badges>
   <Badge color="cyan">Kotlin or Java</Badge>
   <Badge color="green">6 steps</Badge>
-  <Badge color="amber">Platform 0.0.20</Badge>
+  <Badge color="amber">Platform 0.0.23</Badge>
 </Badges>
 
 ## The idea in one minute
@@ -49,7 +49,7 @@ flowchart TB
 
 | Requirement | Notes |
 |-------------|-------|
-| JDK 21 | Eclipse Temurin recommended. Check with `java -version`. |
+| JDK 25 | Eclipse Temurin recommended. Check with `java -version`. |
 | Docker and Compose | Runs the local Continuum stack, about 8 GB of RAM. |
 | Some Kotlin or Java | You don't need to know Temporal, Kafka or Spring internals. |
 | A GitHub account | The template is used from GitHub, and the release steps run on GitHub Actions. |
@@ -81,5 +81,7 @@ After the six steps, [More node recipes](./recipes.md) covers adding more nodes,
 - The template's own README and `AGENTS.md` list its commands and rules.
 
 :::info[Versions]
-Verified against **Continuum platform `0.0.20`** (Spring Boot 4.0.6, Kotlin 2.2, Jackson 3, Gradle 8.14, JDK 21). Check [Maven Central](https://central.sonatype.com/artifact/org.projectcontinuum.core/continuum-commons) for newer versions.
+Written for **Continuum platform `0.0.23`** (Spring Boot 4.2, Kotlin 2.4, Jackson 3, Gradle 9.9.4, JDK 25), which is what the template builds against. Check [Maven Central](https://central.sonatype.com/artifact/org.projectcontinuum.core/continuum-commons) for newer versions.
+
+If you started from an older copy of the template, follow [Migrating a feature repository to 0.0.23](../../ecosystem/gradle-plugin.md#migrating-a-feature-repository-to-0023).
 :::

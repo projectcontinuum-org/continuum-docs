@@ -11,7 +11,7 @@ title: "More node recipes"
   <Badge color="cyan">Kotlin examples</Badge>
 </Badges>
 
-[Step 4](./step-4-write-your-node.md) builds one process node. This page covers what you reach for next. The Kotlin code on this page was compiled and its tests were run against platform `0.0.20`. Java versions follow the same shape as the Java Word Counter in Step 4, and the notes below say where the API differs.
+[Step 4](./step-4-write-your-node.md) builds one process node. This page covers what you reach for next. The Kotlin code on this page was written against platform `0.0.23`. Java versions follow the same shape as the Java Word Counter in Step 4, and the notes below say where the API differs.
 
 ## Add a second node
 
@@ -282,7 +282,7 @@ override val metadata = ContinuumWorkflowModel.NodeData(
 )
 ```
 
-`RetryOptionsConfig` has five optional fields: `initialIntervalSeconds`, `backoffCoefficient`, `maximumIntervalSeconds`, `maximumAttempts` and `doNotRetry` (a list of exception type names that must never be retried). Leave a field out to keep the default. In Java, pass `null` for the `retryOptions` argument of `NodeData` to keep the workflow default, as the Word Counter does.
+`RetryOptionsConfig` has five optional fields: `initialIntervalSeconds`, `backoffCoefficient`, `maximumIntervalSeconds`, `maximumAttempts` and `doNotRetry` (a list of exception type names that must never be retried). Leave a field out to keep the default. In Java, pass `null` for the `retryOptions` argument of `NodeData` (the 17th of its 18 arguments, after `iterationCount` and `maxIterations`) to keep the workflow default, as the Word Counter does. To set a policy, pass a `new ContinuumWorkflowModel.RetryOptionsConfig(...)` there instead.
 
 A `NodeRuntimeException` with `isRetriable = false` is never retried, whatever the policy says.
 

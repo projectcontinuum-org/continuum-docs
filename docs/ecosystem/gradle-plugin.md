@@ -16,7 +16,7 @@ The **Continuum Gradle plugin** turns an empty Gradle module into a Continuum fe
 <Badges>
   <Badge color="cyan">4 plugin IDs</Badge>
   <Badge color="purple">Kotlin or Java</Badge>
-  <Badge color="amber">Platform 0.0.20</Badge>
+  <Badge color="amber">Platform 0.0.23</Badge>
 </Badges>
 
 Use this page when you start a project **from scratch**. If you would rather start from a working repository, clone the template instead ([Create New Nodes](../contributing/create-new-nodes/overview.md)); the template uses exactly the setup described here.
@@ -50,7 +50,7 @@ You can mix languages. The template has a Kotlin worker that loads both a Kotlin
 Every plugin gives you:
 
 - **Dependencies:** Spring Boot starters, `continuum-commons`, Jackson 3 and the test libraries, with Spring Boot, Spring Cloud and Temporal BOMs imported.
-- **Build setup:** a Java 21 toolchain, JUnit 5, sources and Javadoc jars, and Maven Central, Confluent and local Maven repositories.
+- **Build setup:** a Java 25 toolchain, JUnit 5, sources and Javadoc jars, and Maven Central, Confluent and local Maven repositories.
 - **A build-time check** that every node class carries `@ContinuumNode` ([details](#node-annotation-check)).
 - **Publishing** to Maven Central through JReleaser ([details](#publishing-libraries)).
 
@@ -60,7 +60,7 @@ The worker plugins add the `continuum-worker-springboot-starter`, the Spring Boo
 
 This walks through a minimal repository with one feature module and one worker. It uses Kotlin; for Java, swap the plugin IDs as noted.
 
-**You need:** JDK 21. Use Gradle 8.14, the version the template's wrapper pins and the one this page was checked with.
+**You need:** JDK 25 and Gradle 9.x (the platform's own wrapper is 9.9.4). The plugin and the Continuum libraries of `0.0.23` are compiled to Java 25 bytecode, so a build on an older JDK cannot use them, and Gradle 8.14 cannot run on JDK 25. A repository that must stay on JDK 21 or Gradle 8.14 has to stay on `continuumPlatformVersion=0.0.22` or older; see [Migrating a feature repository to 0.0.23](#migrating-a-feature-repository-to-0023).
 
 ### 1. Lay out the repository
 
@@ -79,7 +79,7 @@ my-continuum-worker/
     └── src/main/…                       ← the Spring Boot app
 ```
 
-For the wrapper, copy `gradlew`, `gradlew.bat` and the `gradle/` folder from the template, or run `gradle wrapper --gradle-version 8.14` if you have Gradle installed.
+For the wrapper, copy `gradlew`, `gradlew.bat` and the `gradle/` folder from the template, or run `gradle wrapper --gradle-version 9.9.4` if you have Gradle 9 installed.
 
 ### 2. Pin one platform version
 
@@ -87,10 +87,10 @@ Put the Continuum version in `gradle.properties` so the plugin version and the l
 
 ```properties
 # gradle.properties
-continuumPlatformVersion=0.0.20
+continuumPlatformVersion=0.0.23
 featureVersion=0.0.1
 
-# Gradle needs more memory to compile with Spring Boot 4 and Kotlin 2.2
+# Gradle needs more memory to compile with Spring Boot 4 and Kotlin 2.4
 org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g
 ```
 
@@ -248,7 +248,7 @@ Every module that applies a Continuum plugin gets a `continuum { }` block. All p
 
 ```kotlin
 continuum {
-    continuumVersion.set("0.0.20")
+    continuumVersion.set("0.0.23")
     publishToMavenCentral.set(false)
     jibToImage.set("acme/my-worker:${project.version}")
 }
@@ -259,16 +259,21 @@ continuum {
 | `continuumVersion` | String | `0.0.6` | all | Version of `continuum-commons` and, for workers, `continuum-worker-springboot-starter`. **Set this.** |
 | `continuumGroup` | String | `org.projectcontinuum.core` | all | Maven group of those two Continuum artifacts. Change only if you use a fork. |
 | `useKotlin` | Boolean | `true` for `feature`/`worker`, `false` for the `-java` plugins | all | Chosen for you by the plugin ID. It decides which dependencies are added (Kotlin or Java Jackson and test libraries) and where the node check looks for classes. Leave it alone. |
-| `springBootVersion` | String | `4.0.6` | all | Version of the `spring-boot-dependencies` BOM. The Spring Boot **Gradle plugin** version is fixed by the Continuum plugin. |
-| `springCloudVersion` | String | `2025.1.1` | all | Version of the Spring Cloud BOM. |
-| `temporalVersion` | String | `1.28.0` | all | Version of the Temporal BOM. |
-| `jacksonVersion` | String | `3.1.2` | all | Version of the Jackson 3 artifacts (`tools.jackson.*`) added directly. |
+| `springBootVersion` | String | `4.2.0` | all | Version of the `spring-boot-dependencies` BOM. The Spring Boot **Gradle plugin** version is fixed by the Continuum plugin. |
+| `springCloudVersion` | String | `2026.0.0` | all | Version of the Spring Cloud BOM. |
+| `temporalVersion` | String | `1.42.0` | all | Version of the Temporal BOM. |
+| `kotlinVersion` | String | `2.4.21` | Kotlin plugins | Version of Kotlin. |
+| `jacksonVersion` | String | `3.1.8` | all | Version of the Jackson 3 artifacts (`tools.jackson.*`) added directly. |
 | `awsSdkVersion` | String | `2.30.7` | workers | Version of the AWS SDK BOM. |
 | `publishToMavenCentral` | Boolean | `true` | all | Configures signing and the Maven Central deployment ([details](#publishing-libraries)). Set `false` if you don't publish the module. |
-| `jibFromImage` | String | `eclipse-temurin:21-jre` | workers | Base image for the container. |
+| `jibFromImage` | String | `eclipse-temurin:25-jre` | workers | Base image for the container. |
 | `jibToImage` | String | none | workers | Target image, for example `acme/my-worker:1.0.0`. If unset, **no container image is configured at all**. |
 
-The defaults are the ones in plugin `0.0.20`; later releases may move them. Normally you only touch `continuumVersion`, `publishToMavenCentral` and `jibToImage` and leave the rest, because the platform is tested against its own defaults.
+The defaults are the ones in plugin `0.0.23`; later releases may move them. Normally you only touch `continuumVersion`, `publishToMavenCentral` and `jibToImage` and leave the rest, because the platform is tested against its own defaults.
+
+:::info[protobuf-java stays on 3.25.8]
+Spring Boot 4.2 manages `protobuf-java` 4.x, but Temporal, Parquet and Hadoop (and so every worker) are built against 3.25.x. The plugin sets the `protobuf-java.version` property to `3.25.8` **before** it imports the Spring Boot BOM, so workers and the platform libraries keep 3.25.8. If your own build imports the Spring Boot BOM directly (outside the plugin), set the same property yourself before the import.
+:::
 
 :::info[Values are read after your build script runs]
 The plugins add dependencies and BOMs after your build script is evaluated, so set versions through `continuum { }` rather than trying to edit the generated dependency lines.
@@ -280,7 +285,7 @@ The plugins add dependencies and BOMs after your build script is evaluated, so s
 
 | | `feature` (Kotlin) | `feature-java` |
 |--|--------------------|----------------|
-| Language plugins | `org.jetbrains.kotlin.jvm` and `org.jetbrains.kotlin.plugin.spring` (Kotlin 2.2.0) | `java-library` |
+| Language plugins | `org.jetbrains.kotlin.jvm` and `org.jetbrains.kotlin.plugin.spring` (Kotlin 2.4.21 by default) | `java-library` |
 | Always applied | Spring dependency management, `maven-publish`, JReleaser | the same |
 | Compiler options | `-Xjsr305=strict` | none |
 | JSON library | `tools.jackson.module:jackson-module-kotlin`, `kotlin-reflect` | `tools.jackson.core:jackson-databind` |
@@ -290,7 +295,7 @@ You don't declare Kotlin or Spring Boot plugin versions yourself; the Continuum 
 
 Both feature plugins also set up:
 
-- **Toolchain:** Java 21, plus `withSourcesJar()` and `withJavadocJar()`, which Maven Central requires.
+- **Toolchain:** Java 25, plus `withSourcesJar()` and `withJavadocJar()`, which Maven Central requires.
 - **Repositories:** `mavenLocal()`, `mavenCentral()` and the Confluent repository (`packages.confluent.io/maven`).
 - **Tests:** every `Test` task uses the JUnit Platform.
 - **Dependencies** (`implementation`): `spring-boot-starter`, `spring-boot-autoconfigure`, `spring-boot-starter-web`, `spring-boot-starter-actuator` and `continuum-commons`.
@@ -384,13 +389,13 @@ Jib is **opt-in**. Set `jibToImage` and the plugin applies Jib and configures it
 continuum {
     continuumVersion.set(property("continuumPlatformVersion").toString())
     jibToImage.set("acme/my-worker:${project.version}")
-    // jibFromImage.set("eclipse-temurin:21-jre")   // the default
+    // jibFromImage.set("eclipse-temurin:25-jre")   // the default
 }
 ```
 
 | Setting | Value |
 |---------|-------|
-| Base image | `jibFromImage` (default `eclipse-temurin:21-jre`) |
+| Base image | `jibFromImage` (default `eclipse-temurin:25-jre`) |
 | Target image | `jibToImage` |
 | Registry login | `DOCKER_REPO_USERNAME` and `DOCKER_REPO_PASSWORD` environment variables; empty if unset |
 
@@ -418,6 +423,24 @@ To use a registry other than Docker Hub, put its full address in `jibToImage` (f
 
 Run `./gradlew :worker:tasks --all` to see everything, including the other JReleaser tasks.
 
+## Migrating a feature repository to 0.0.23
+
+Platform `0.0.23` moves to Java 25, Gradle 9 and Kotlin 2.4. Its libraries and plugins are Java 25 bytecode, so every repository that builds on `continuumPlatformVersion=0.0.23` has to migrate. A repository still on JDK 21 and Gradle 8.14 keeps working if it stays on `continuumPlatformVersion=0.0.22` or older, against that platform version.
+
+1. Build and run on JDK 25: locally, in the dev container and in CI (`setup-java` with `java-version: '25'`).
+2. Update the Gradle wrapper: `./gradlew wrapper --gradle-version 9.9.4`.
+3. Set `continuumPlatformVersion=0.0.23`.
+4. Use Kotlin 2.4.21 where the repository pins Kotlin itself; the plugins now default to it.
+5. Use the base image `eclipse-temurin:25-jre` wherever a `Dockerfile` or `jibFromImage` names one.
+6. Remove Detekt (plugin, task, config, CI steps) if the repository has it. It doesn't support the Kotlin 2.4 compiler, and the platform dropped it; Spotless with ktlint is the static check.
+7. Replace `val x by tasks.registering` delegates and other constructs that print Gradle 9 deprecation warnings. `./gradlew help --warning-mode all` lists them.
+8. In Java nodes, update every positional `NodeData(...)` constructor call to the current 18-argument signature. The 15-argument call ended `…, status, nodeProgress, retryOptions`. The current one ends `…, status, nodeProgress, iterationCount, maxIterations, retryOptions, collapsed`: insert `null` for `iterationCount` and `maxIterations` before `retryOptions`, and add `null` for `collapsed` at the end. Kotlin code with named arguments needs no change. `HelloJavaNodeModel` in `continuum-feature-template` shows the full call.
+9. Run `./gradlew build`.
+
+`continuum-feature-template` and `continuum-feature-ai` are already migrated to `0.0.23` (Gradle 9.9.4, JDK 25). The AI worker image builds on `eclipse-temurin:25-jre`, and its worker base image is now version `0.0.3`; publish that base image before the worker.
+
+If a repository imports the Spring Boot BOM itself instead of using the plugin, pin `protobuf-java` to 3.25.8 there too (see the note under the defaults table).
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |
@@ -426,7 +449,7 @@ Run `./gradlew :worker:tasks --all` to see everything, including the other JRele
 | Compile errors for Continuum classes you know exist, or the wrong API | `continuumVersion` isn't set and defaulted to `0.0.6`. Set it in every module's `continuum { }` block. |
 | `validateContinuumNodeAnnotations FAILED` | A class extends `ProcessNodeModel` or `TriggerNodeModel` without `@ContinuumNode`. See [above](#node-annotation-check). |
 | `Unresolved reference` on `ObjectMapper` or `TypeReference` | Jackson 2 imports. The plugin adds Jackson 3; import `tools.jackson.databind.ObjectMapper` and `tools.jackson.core.type.TypeReference`. |
-| `Unsupported class file major version` or a toolchain error | Gradle isn't running on JDK 21. Check `java -version` and `./gradlew --version`, set `JAVA_HOME`, and run `./gradlew --stop`. |
+| `Unsupported class file major version` or a toolchain error | Gradle isn't running on JDK 25 (plugin `0.0.23` and later), or the wrapper is still Gradle 8.14, which cannot run on JDK 25. Check `java -version` and `./gradlew --version`, set `JAVA_HOME`, update the wrapper to 9.x, and run `./gradlew --stop`. A repository that must stay on JDK 21 has to use platform `0.0.22` or older. |
 | Gradle daemon runs out of memory | Add `org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g` to `gradle.properties`. |
 | `Task 'jib' not found` | `jibToImage` isn't set in that module's `continuum { }` block, so Jib was never applied. |
 | `jreleaserDeploy` fails on signing or credentials | The GPG or Sonatype environment variables are missing. Provide them, or set `publishToMavenCentral.set(false)`. |

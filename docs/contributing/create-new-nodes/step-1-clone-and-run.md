@@ -28,7 +28,7 @@ cd <your-repo>
 ./gradlew build
 ```
 
-This compiles both example modules, runs their unit tests, checks that every node is annotated correctly and packages the worker jar. The Gradle wrapper is already in the repo; you only need JDK 21.
+This compiles both example modules, runs their unit tests, checks that every node is annotated correctly and packages the worker jar. The Gradle wrapper is already in the repo; you only need JDK 25.
 
 ## 3. Start the local Continuum stack
 

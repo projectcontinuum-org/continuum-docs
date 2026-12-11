@@ -11,7 +11,7 @@ Continuum is designed to be extended by **adding new workers**, not modifying ex
 To build your own set of nodes, start from [`continuum-feature-template`](https://github.com/projectcontinuum-org/continuum-feature-template) — a scaffold for a standalone Gradle project with the Spring Boot worker setup, Temporal registration, and `@ContinuumNode` conventions already wired up.
 
 :::tip
-The template builds against platform `0.0.20` out of the box and includes a Kotlin and a Java example node, CI/CD workflows, a Helm chart and a local Docker stack. For a step-by-step walkthrough of cloning it, renaming it, writing your first node (in Kotlin or Java) and shipping it, see [Create New Nodes](./create-new-nodes/overview.md).
+The template builds against platform `0.0.23` (Gradle 9.9.4, JDK 25) out of the box and includes a Kotlin and a Java example node, CI/CD workflows, a Helm chart and a local Docker stack. For a step-by-step walkthrough of cloning it, renaming it, writing your first node (in Kotlin or Java) and shipping it, see [Create New Nodes](./create-new-nodes/overview.md).
 :::
 
 Starting a project without the template? The [Continuum Gradle plugin](../ecosystem/gradle-plugin.md) page explains every plugin ID and setting, and walks through a from-scratch setup.

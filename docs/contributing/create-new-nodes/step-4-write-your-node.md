@@ -16,7 +16,7 @@ import TabItem from '@theme/TabItem';
 
 You don't start from a blank file. Take the template's **Hello World** node (or **Hello Java**) and **rewrite it** into your own: rename the files and the class, then replace the ports, settings and logic. The running example here is a **Word Counter** that counts the words in a text column and appends the count as a new column.
 
-Every code sample on this page was compiled and its tests were run against platform `0.0.20`. Pick your language in the tabs; the choice sticks across the page.
+Every code sample on this page was written against platform `0.0.23`. Pick your language in the tabs; the choice sticks across the page.
 
 A node is three files that share a name. Do them in this order:
 
@@ -227,7 +227,7 @@ public class WordCounterNodeModel extends ProcessNodeModel {
             }
             """, MAP_TYPE);
 
-    // 5. Metadata. Java has no default arguments, so pass all 15 parameters in order.
+    // 5. Metadata. Java has no default arguments, so pass all 18 parameters in order.
     private final ContinuumWorkflowModel.NodeData metadata = new ContinuumWorkflowModel.NodeData(
             getClass().getName(),                 // id
             "Counts the words in a text column and appends the count as a new column", // description
@@ -243,7 +243,10 @@ public class WordCounterNodeModel extends ProcessNodeModel {
             PROPERTIES_UI_SCHEMA,                 // propertiesUISchema
             null,                                 // status
             null,                                 // nodeProgress
-            null                                  // retryOptions (null = workflow default)
+            null,                                 // iterationCount (loop runtime state, set by the backend)
+            null,                                 // maxIterations (loop runtime state, set by the backend)
+            null,                                 // retryOptions (null = workflow default)
+            null                                  // collapsed (loop editor state)
     );
 
     @NotNull @Override public ContinuumWorkflowModel.NodeData getMetadata() { return metadata; }
@@ -302,7 +305,7 @@ public class WordCounterNodeModel extends ProcessNodeModel {
 }
 ```
 
-In Java the three overrides `getInputPorts()`, `getOutputPorts()` and `getCategories()` replace Kotlin's `override val` properties, and the `@NotNull` / `@Nullable` annotations match the Kotlin signatures. The 15 arguments to `NodeData` are in the order shown by the comments.
+In Java the three overrides `getInputPorts()`, `getOutputPorts()` and `getCategories()` replace Kotlin's `override val` properties, and the `@NotNull` / `@Nullable` annotations match the Kotlin signatures. The 18 arguments to `NodeData` are in the order shown by the comments. The last four (`iterationCount`, `maxIterations`, `retryOptions`, `collapsed`) are optional: pass `null` unless you set a retry policy. Earlier platform versions took 15 arguments, so a Java node written for them fails to compile until you add the missing `null`s. Kotlin code that uses named arguments is not affected.
 
 </TabItem>
 </Tabs>
