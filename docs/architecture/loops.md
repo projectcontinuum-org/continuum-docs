@@ -54,7 +54,7 @@ flowchart TB
 | `continuum-loop-condition` | new module | The cel-java implementation of the condition validator and evaluator |
 | Loop execution | `continuum-orchestration-service` | `LoopRunner` and its collaborators, the evaluation threads, the registration of the Loop |
 
-`continuum-commons` has **no** CEL dependency: the condition is an interface there (a validator and an evaluator contract), and only the API server and the orchestration service bring the engine in. That keeps cel-java's newer protobuf and guava off every feature worker's classpath (see [Working on the loop code](#working-on-the-loop-code)).
+`continuum-commons` has **no** CEL dependency: the condition is an interface there (a validator and an evaluator contract), and only the API server and the orchestration service bring the engine in. That keeps cel-java's guava off every feature worker's classpath (see [Working on the loop code](#working-on-the-loop-code)).
 
 ## Model and registration
 
@@ -181,11 +181,11 @@ A library module, not published to Maven Central and without Spring. It implemen
 ./gradlew :continuum-loop-condition:test --offline
 ```
 
-### Why a separate module, and the protobuf pin
+### Why a separate module
 
-cel-java brings `protobuf-java` 4.x and guava 33.x. `continuum-commons` is on the classpath of **every feature worker**, so the engine lives in its own module and only `continuum-orchestration-service` and `continuum-api-server` depend on it. Feature workers, `continuum-worker-springboot-starter`, the message bridge and `continuum-knime-base` stay on protobuf-java 3.25.x and their previous guava. Do not add `continuum-loop-condition` or cel-java to commons or to a worker.
+cel-java brings guava 33.7.2. `continuum-commons` is on the classpath of **every feature worker**, so the engine lives in its own module and only `continuum-orchestration-service` and `continuum-api-server` depend on it. Feature workers, `continuum-worker-springboot-starter`, the message bridge and `continuum-knime-base` do not get cel-java or its dependencies. Do not add `continuum-loop-condition` or cel-java to commons or to a worker.
 
-In the two services that get cel-java, `protobuf-java` moves to 4.36.2. Temporal's service client still declares `protobuf-java-util` 3.25.x, which would leave an untested mix of a 4.x runtime and a 3.x util. Those two services therefore pin `protobuf-java-util` to the same 4.36.2 with a Gradle dependency constraint (version catalog entry `protobuf-java-util`), and nothing else does. Deploy the two services from the same build. If you bump cel-java or Temporal, keep `protobuf-java` and `protobuf-java-util` on one version and re-run every Temporal test of the orchestration service.
+Protobuf is not part of that boundary: every module and every worker runs the single `protobuf-java` and `protobuf-java-util` 4.36.2 line from the Spring Boot BOM, with no per-module pin. A root Gradle check, `verifyProtobufVersions`, fails the build if any platform module resolves another version. Temporal's service client still declares protobuf 3.25.x, so if you bump cel-java, Temporal, gRPC or Spring Boot, keep the single line and re-run every Temporal test of the orchestration service.
 
 ### Tests that pin loop behaviour
 
