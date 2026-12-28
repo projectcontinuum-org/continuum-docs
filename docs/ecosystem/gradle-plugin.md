@@ -271,8 +271,8 @@ continuum {
 
 The defaults are the ones in plugin `0.0.23`; later releases may move them. Normally you only touch `continuumVersion`, `publishToMavenCentral` and `jibToImage` and leave the rest, because the platform is tested against its own defaults.
 
-:::info[protobuf-java stays on 3.25.8]
-Spring Boot 4.2 manages `protobuf-java` 4.x, but Temporal, Parquet and Hadoop (and so every worker) are built against 3.25.x. The plugin sets the `protobuf-java.version` property to `3.25.8` **before** it imports the Spring Boot BOM, so workers and the platform libraries keep 3.25.8. If your own build imports the Spring Boot BOM directly (outside the plugin), set the same property yourself before the import.
+:::info[One protobuf-java line: 4.36.2]
+The whole platform, and every worker built with the plugin, runs `protobuf-java` and `protobuf-java-util` 4.36.2, the version the Spring Boot 4.2 BOM manages. The plugin sets the `protobuf-java.version` property to `4.36.2` **before** it imports the BOM, so it holds even if a later BOM moves. There is no setting to switch back to 3.25.x, and a feature repository should not pin its own `protobuf-java` version. Temporal and gRPC still declare protobuf 3.25.x in their metadata; the platform runs them on 4.36.2 and checks this with its end-to-end suites before each release. If your node code needs a specific protobuf or guava version, declare it yourself and test it against 4.36.2.
 :::
 
 :::info[Values are read after your build script runs]
@@ -439,7 +439,7 @@ Platform `0.0.23` moves to Java 25, Gradle 9 and Kotlin 2.4. Its libraries and p
 
 `continuum-feature-template` and `continuum-feature-ai` are already migrated to `0.0.23` (Gradle 9.9.4, JDK 25). The AI worker image builds on `eclipse-temurin:25-jre`, and its worker base image is now version `0.0.3`; publish that base image before the worker.
 
-If a repository imports the Spring Boot BOM itself instead of using the plugin, pin `protobuf-java` to 3.25.8 there too (see the note under the defaults table).
+If a repository imports the Spring Boot BOM itself instead of using the plugin, do not pin `protobuf-java` there: the BOM's 4.36.2 is the platform line (see the note under the defaults table). Remove any older `protobuf-java.version = "3.25.x"` pin.
 
 ## Troubleshooting
 
