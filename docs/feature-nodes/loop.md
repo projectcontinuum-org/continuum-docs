@@ -275,7 +275,9 @@ iteration) and, when it failed, its `$error` text. The workbench uses the struct
 label; it does not parse the progress message to recover counts. Progress counts only the real nodes, never the loop,
 and never goes down even though a loop resets its members between iterations.
 
-In the workbench run viewer, open a run to see the Loop and its members. While it is running, the Loop shows progress such as **Iteration 9 of 40**; when it finishes, the Loop shows its final status and message, for example **Warning — Stopped at the limit of 3 iterations**. Expand a collapsed Loop to inspect its members. Member and nested-Loop statuses show the final iteration's results; double-click a node with available outputs to open **Node Outputs**, where **Outputs** and **Flow Variables** are shown on separate tabs.
+In the workbench run viewer, open a run to see the Loop and its members. While it is running, the Loop shows progress such as **Iteration 9 of 40**; when it finishes, the Loop shows its final status and message, for example **Warning — Stopped at the limit of 3 iterations**. Expand a collapsed Loop to inspect its members. Member and nested-Loop statuses show the final iteration's results.
+
+Every node in the run viewer has a **Settings** button (gear) that opens the node's configuration read-only: the Properties and Retry Policy tabs show exactly how the node was set for that run, with every field read-only and Save disabled. A **View outputs** button (table icon) appears on a node only when that node produced outputs; it opens the **Node Outputs** dialog, where **Outputs** and **Flow Variables** are shown on separate tabs. Double-clicking a node with outputs opens the same dialog. The editor-only Play, Reset and availability controls do not appear in the run viewer.
 
 ## Related
 
