@@ -32,4 +32,14 @@ sidebar_position: 1
 | Analytics | Anomaly Detector (Z-Score) | Detects outliers using Z-score method (flags values with \|Z\| > 2) |
 | Integration | REST Client | Makes HTTP requests for each row using FreeMarker templated URLs and payloads |
 
+## Kotlin Script
+
+The Kotlin Script node runs your script once per row and writes the script's last value to a new `script_result` column.
+
+- **Compiled once.** The script is compiled on the first row and reused for every other row, so large tables (tens of thousands of rows) run in a small heap. Each row sees only its own values.
+- **`row`** is a read-only `Map<String, Any>` of the current row (`row["name"]`). **`flow`** gives access to flow variables: `flow.get("name")`, `flow.set("name", value)` and `flow.all()`.
+- **Compile errors** are reported at the first row as `Script execution error at row 0: ...`. A table with no rows compiles nothing, so it reports no error.
+- **A script that ends without a value** (for example with a declaration or `flow.set(...)`) writes an empty `script_result` cell (an empty string) instead of failing the run.
+- **No JSR-223.** Scripts can't use `bindings` or other JSR-223 features. Rewrite them to use `row` and `flow`.
+
 See the [`continuum-feature-base` README](https://github.com/projectcontinuum-org/continuum-feature-base) for build instructions and dependencies.

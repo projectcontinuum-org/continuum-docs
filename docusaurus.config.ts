@@ -36,6 +36,7 @@ const config: Config = {
   markdown: {
     mermaid: true,
   },
+  clientModules: ['./src/clientModules/mermaidTooltips.ts'],
   themes: [
     '@docusaurus/theme-mermaid',
     [

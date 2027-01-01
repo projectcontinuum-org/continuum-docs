@@ -11,7 +11,7 @@ title: "More node recipes"
   <Badge color="cyan">Kotlin examples</Badge>
 </Badges>
 
-[Step 4](./step-4-write-your-node.md) builds one process node. This page covers what you reach for next. The Kotlin code on this page was compiled and its tests were run against platform `0.0.20`. Java versions follow the same shape as the Java Word Counter in Step 4, and the notes below say where the API differs.
+[Step 4](./step-4-write-your-node.md) builds one process node. This page covers what you reach for next. The Kotlin code on this page was written against platform `0.0.23`. Java versions follow the same shape as the Java Word Counter in Step 4, and the notes below say where the API differs.
 
 ## Add a second node
 
@@ -220,6 +220,53 @@ class ApiLookupNodeModelTest {
 }
 ```
 
+## Set a flow variable for a loop condition
+
+A [Loop](../../feature-nodes/loop.md) repeats the nodes inside it while a condition over **flow variables** holds, so a node that runs inside a loop tells the loop whether to go on by setting a flow variable. Take the `ExecutionContext` overload of `execute()` (as in [Use a credential](#use-a-credential)) and call `setFlowVariable`:
+
+```kotlin
+override fun execute(
+  properties: Map<String, Any>?,
+  inputs: Map<String, NodeInputReader>,
+  nodeOutputWriter: NodeOutputWriter,
+  nodeProgressCallback: NodeProgressCallback,
+  executionContext: ExecutionContext
+) {
+  // Variables set in the previous iteration arrive as inherited variables.
+  val page = executionContext.getFlowVariable<Int>("page") ?: 0
+  val rowsFetched = fetchPage(page)   // your own code
+
+  executionContext.setFlowVariable(name = "page", value = page + 1)
+  executionContext.setFlowVariable(name = "hasMore", value = rowsFetched > 0)
+}
+```
+
+With the loop condition `vars["hasMore"] == true`, the loop runs the node again until a page comes back empty, and the next iteration sees `page` incremented.
+
+- **The loop's condition reads the end-of-iteration set.** A variable set by any node inside the loop in one iteration is carried into the next iteration's first nodes and read by the condition. When two nodes set the same name, the one that runs later wins.
+- **Set the variable in every iteration.** Reading a variable that is not set fails the loop, unless the condition does not depend on it. Alternatively, write the condition with a default: `vars[?"hasMore"].orValue(false)`.
+- **Use JSON-friendly values** (strings, numbers, booleans, lists, maps). They travel as JSON. In a condition integers and doubles compare by value, so `vars["page"] < 10` works whichever type the value comes back as.
+- **You don't need to know about loops.** The orchestrator removes the loop fields (`parentId`, `data.collapsed`) from the node it sends to your worker, so no change to a worker is needed to run inside a loop, and nodes already export default flow variables (`<nodeType>_<nodeId>.outputCount`, `.durationMs`, ...) a condition can use.
+
+:::note
+The code on this page was written against platform `0.0.23` and has not been compiled as part of the template. The flow variable calls are the `ExecutionContext` API of `continuum-commons`.
+:::
+
+## Keep your own files per execution
+
+A node that writes files of its own (for example results on a local disk) can keep the files of different executions apart. Take the `ExecutionContext` overload of `execute()` and read `executionContext.nodeExecution`. It has three values: `workflowId`, `nodeId` and `folderName`, the execution folder the worker created for this attempt (`<yyyyMMdd>T<HHmmssSSS>Z-<uuid v4>`, see [Data Format](../../architecture/data-format.md#where-node-outputs-are-stored)). Each retry and each loop iteration gets a new `folderName`.
+
+```kotlin
+val execution = executionContext.nodeExecution
+val resultsFolder = if (execution != null) {
+  File(baseFolder, "${execution.workflowId}/${execution.nodeId}/${execution.folderName}")
+} else {
+  baseFolder   // not run by a worker, for example in a unit test
+}
+```
+
+`nodeExecution` is null when the context was not built by a worker (`ExecutionContext()`, `ExecutionContext.EMPTY` or the three-parameter constructor), so handle that case. It is optional: existing nodes need no change. The workflow id of a scheduled run contains `:`, so check that your target file system accepts it. The [KNIME Workflow Executor](../../feature-nodes/knime.md#where-results-are-kept) uses this to keep its results.
+
 ## Change a node's retry behaviour
 
 By default a failing node is retried with the workflow's retry policy. To give one node its own policy, set `retryOptions` in its metadata:
@@ -235,7 +282,7 @@ override val metadata = ContinuumWorkflowModel.NodeData(
 )
 ```
 
-`RetryOptionsConfig` has five optional fields: `initialIntervalSeconds`, `backoffCoefficient`, `maximumIntervalSeconds`, `maximumAttempts` and `doNotRetry` (a list of exception type names that must never be retried). Leave a field out to keep the default. In Java, pass `null` for the `retryOptions` argument of `NodeData` to keep the workflow default, as the Word Counter does.
+`RetryOptionsConfig` has five optional fields: `initialIntervalSeconds`, `backoffCoefficient`, `maximumIntervalSeconds`, `maximumAttempts` and `doNotRetry` (a list of exception type names that must never be retried). Leave a field out to keep the default. In Java, pass `null` for the `retryOptions` argument of `NodeData` (the 17th of its 18 arguments, after `iterationCount` and `maxIterations`) to keep the workflow default, as the Word Counter does. To set a policy, pass a `new ContinuumWorkflowModel.RetryOptionsConfig(...)` there instead.
 
 A `NodeRuntimeException` with `isRetriable = false` is never retried, whatever the policy says.
 

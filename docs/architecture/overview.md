@@ -56,7 +56,7 @@ flowchart TB
 | Component | Role |
 |-----------|------|
 | `continuum-api-server` | REST entry point for the workbench, node registry, starts/cancels/terminates workflow runs |
-| `continuum-orchestration-service` | Temporal workflow worker that interprets the canvas graph and drives execution. It schedules nodes, routes them to workers, wires outputs to inputs, and publishes status. See [Orchestration Service](./orchestration-service.md). |
+| `continuum-orchestration-service` | Temporal workflow worker that interprets the canvas graph and drives execution. It schedules nodes, routes them to workers, wires outputs to inputs, and publishes status. It also runs the built-in [Loop](../feature-nodes/loop.md) node itself. See [Orchestration Service](./orchestration-service.md). |
 | Temporal | Persists every step of the run and delivers workflow and activity tasks through task queues |
 | Feature workers | Run the actual node logic (`execute()`) as Temporal activities |
 | `continuum-message-bridge` | Forwards Kafka status events to the browser over MQTT, and maintains the node registry |
@@ -66,10 +66,10 @@ flowchart TB
 <Steps>
 
 1. You design a workflow in the browser (React Flow canvas) and hit **Execute**.
-2. `continuum-api-server` validates the node properties, records a `PENDING` run, and starts a `ContinuumWorkflow` on `WORKFLOW_TASK_QUEUE`, passing the graph (nodes + edges) as input.
+2. `continuum-api-server` validates the node ids and node properties (see [Ids and request rules](./api-request-rules.md)), records a `PENDING` run under the new run's workflow id, and starts a `ContinuumWorkflow` on `WORKFLOW_TASK_QUEUE`, passing the graph (nodes + edges) as input.
 3. `continuum-orchestration-service` picks up the workflow task and begins interpreting the graph. Its `InitializeActivity` resolves which task queue (= which worker) handles each node type, via `POST /api/v1/node-explorer/nodes/task-queues` against the API server's node registry.
 4. The orchestrator finds every node whose parents have all produced output and dispatches `IContinuumNodeActivity.run()` for each one to the resolved worker's task queue. Each node's inputs are wired from its parents' outputs along the graph's edges.
-5. The worker downloads input Parquet from MinIO, runs `execute()`, uploads output Parquet, and returns references to the output files.
+5. The worker downloads input Parquet from MinIO, runs `execute()`, uploads output Parquet under the run's workflow id, and returns references to the output files (see [Data Format](./data-format.md#where-node-outputs-are-stored)).
 6. Nodes run in parallel where the DAG allows. The orchestrator waits for the first pending node to complete, records its outputs (or error), and schedules newly unblocked nodes, repeating until the graph is exhausted.
 7. On every state change, and whenever a worker sends a progress signal, the orchestrator publishes a `WorkflowUpdateEvent` to Kafka.
 8. `continuum-message-bridge` consumes the Kafka event and republishes it to Mosquitto (MQTT).
